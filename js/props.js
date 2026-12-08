@@ -154,6 +154,7 @@
     return PM.merge(b.parts.map((p) => p.g));
   })();
 
+  PM.carGeo = carGeo;
   /** A carriage (body + undercarriage). Call setScheme() before showing it. */
   PM.makeCar = () => {
     if (!trainMats) buildTrainMats();
@@ -215,6 +216,7 @@
   })();
   const rampMats = [new T.MeshToonMaterial({ map: rampSlopeTex, gradientMap: PM.grad }), new T.MeshToonMaterial({ map: rampSideTex, gradientMap: PM.grad })];
   PM.makeRamp = () => { const m = new T.Mesh(rampGeo, rampMats); m.castShadow = m.receiveShadow = true; return m; };
+  PM.rampGeo = rampGeo;
 
   // ------------------------------------------------------------------ barriers
   const hurdleGeo = (() => {

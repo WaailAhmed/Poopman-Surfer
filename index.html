@@ -58,8 +58,12 @@
     </div>
     <div class="menu-bottom">
       <p class="tag">He ate Chowkidar Munawwar’s <b>ber</b>. Now <b>RUN!</b></p>
+      <div class="pre-play">
+        <button id="wardBtn" class="chip wardrobe">👕 Wardrobe</button>
+        <button id="themeBtn" class="chip"><span id="themeIcon">🏫</span> <span id="themeName">School</span></button>
+      </div>
       <button id="play" class="big">▶&nbsp; RUN!</button>
-      <div class="stats"><span>Best <b id="best">0</b></span><span>Total 💩 <b id="total">0</b></span></div>
+      <div class="stats"><span>Best <b id="best">0</b></span><span>Poop bank 💩 <b id="wallet">0</b></span></div>
       <div class="toggles">
         <button data-opt="music">🎵 Song</button>
         <button data-opt="beat">🥁 Beat</button>
@@ -71,6 +75,25 @@
       <div class="legend">
         <span style="--c:#7ccf3a">💨 Fart Flight</span><span style="--c:#b06bff">🧲 Stink Magnet</span><span style="--c:#3aa6ff">👟 Toot Jump</span><span style="--c:#ffc400">x2 Double Doo-Doo</span>
       </div>
+    </div>
+  </section>
+
+  <!-- wardrobe -->
+  <section id="wardrobe" class="screen">
+    <div class="wr-top">
+      <button id="wrBack" class="round" aria-label="Back">◀</button>
+      <h2>WARDROBE</h2>
+      <div class="pill"><span class="em">💩</span><b id="wrBank">0</b></div>
+    </div>
+    <div class="wr-panel">
+      <div class="wr-nav">
+        <button id="wrPrev" class="arrow" aria-label="Previous suit">◀</button>
+        <div class="wr-info"><div id="wrName"></div><div id="wrDesc"></div></div>
+        <button id="wrNext" class="arrow" aria-label="Next suit">▶</button>
+      </div>
+      <div id="wrDots"></div>
+      <button id="wrAct" class="big"></button>
+      <div id="wrMsg">Every 💩 you collect goes into your poop bank. Spend it here!</div>
     </div>
   </section>
 
@@ -99,6 +122,7 @@
         <div><small>Distance</small><b id="ovDist">0</b></div>
         <div><small>Best</small><b id="ovBest">0</b></div>
       </div>
+      <div class="bankline">💩 <b id="ovBank">+0</b> added to your poop bank<span class="sep">·</span> bank <b id="ovWallet">0</b></div>
       <button id="again" class="big">↻&nbsp; Run again</button>
       <button id="toMenu" class="ghost">Main menu</button>
     </div>
@@ -113,8 +137,10 @@
   <script src="js/core.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/characters.js"></script>
+  <script src="js/suits.js"></script>
   <script src="js/props.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/school.js"></script>
   <script src="js/spawner.js"></script>
   <script src="js/game.js"></script>
   <script>

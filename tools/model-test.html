@@ -1,38 +1,50 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>model test</title>
 <style>html,body{margin:0;height:100%;background:#9fd3ff;overflow:hidden}#i{position:fixed;top:4px;left:6px;font:12px monospace}</style></head>
-<body><div id="i">drag to rotate · ?view=front|back|side&amp;pose=photo|run|slide|fly|jump</div>
+<body><div id="i">drag to rotate · ?view=front|back|side&amp;pose=photo|run|slide|fly|jump|toot|show&amp;suit=classic|super|mummy|dulha&amp;solo=boy|guard&amp;dist&amp;ty&amp;t=freeze</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="../js/core.js"></script>
 <script src="../js/characters.js"></script>
+<script src="../js/suits.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
-const R = new THREE.WebGLRenderer({antialias:true}); R.setSize(innerWidth, innerHeight); R.setPixelRatio(devicePixelRatio); R.shadowMap.enabled = true;
+const R = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true}); R.setSize(innerWidth, innerHeight); R.setPixelRatio(devicePixelRatio); R.shadowMap.enabled = true;
 document.body.appendChild(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3ff);
 scene.add(new THREE.HemisphereLight(0xdff1ff, 0x8a6a4a, 1.5));
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-3, 6, -4); sun.castShadow = true; scene.add(sun);
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-3, 6, 4); sun.castShadow = true; scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(20,20), PM.toon(0xb8a27f)); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
 const boy = PM.buildPoopMan(), guard = PM.buildGuard();
+const suit = q.get('suit') || 'classic'; boy.setSuit(suit);
+const solo = q.get('solo');
 boy.root.rotation.y = Math.PI; guard.root.rotation.y = Math.PI;
 const pose = q.get('pose') || 'photo';
 if (pose === 'photo') { boy.root.position.x = 0.36; guard.root.position.x = -0.36; guard.cap.visible = false; }
 else { boy.root.position.x = 0.7; guard.root.position.x = -0.7; }
-scene.add(boy.root, guard.root);
+if (solo === 'boy') { boy.root.position.x = 0; scene.add(boy.root); }
+else if (solo === 'guard') { guard.root.position.x = 0; scene.add(guard.root); }
+else scene.add(boy.root, guard.root);
 const cam = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, 0.1, 100);
-let yaw = {front:0, back:Math.PI, side:Math.PI/2}[q.get('view')||'front'] || 0, dist = +(q.get('dist')||4.2), ty = +(q.get('ty')||1.35);
+let yaw = {front:0, back:Math.PI, side:Math.PI/2, q:0.6}[q.get('view')||'front'] || 0, dist = +(q.get('dist')||4.2), ty = +(q.get('ty')||1.35);
 let drag=null; addEventListener('pointerdown',e=>drag=e.clientX); addEventListener('pointerup',()=>drag=null);
 addEventListener('pointermove',e=>{ if(drag!==null){ yaw += (e.clientX-drag)*0.01; drag=e.clientX; }});
+const freeze = q.has('t') ? +q.get('t') : null;
 let t = 0, last = performance.now();
-function frame(now){ const dt = Math.min(0.05,(now-last)/1000); last = now; t += dt;
-  const Pb = PM.newPose(), Pg = PM.newPose(); const ph = t*2*Math.PI*2.2;
-  if (pose==='photo'){ PM.poses.photoBoy(Pb,t); PM.poses.photoGuard(Pg,t); }
+window.stepTo = (tt) => { t = tt; };
+function frame(now){ const dt = Math.min(0.05,(now-last)/1000); last = now; t += freeze === null ? dt : 0; if (freeze !== null && t === 0) t = freeze;
+  const Pb = PM.newPose(), Pg = PM.newPose(); const ph = t*2*Math.PI*1.6;
+  let wind = 0.9, lift = 0;
+  if (pose==='photo'){ PM.poses.photoBoy(Pb,t); PM.poses.photoGuard(Pg,t); wind = 0.05; }
   else if (pose==='run'){ PM.poses.run(Pb,ph); PM.poses.guardRun(Pg,ph); }
-  else if (pose==='slide'){ PM.poses.slide(Pb,t); PM.poses.guardWhistle(Pg,ph,t); }
-  else if (pose==='fly'){ PM.poses.fly(Pb,t); PM.poses.guardStand(Pg,t); boy.root.position.y = 1; }
-  else if (pose==='jump'){ PM.poses.jump(Pb,4,t); PM.poses.dazed(Pg,t); }
+  else if (pose==='slide'){ PM.poses.slide(Pb,t % 1.2, (t % 1.2)/1.2); PM.poses.guardWhistle(Pg,ph); }
+  else if (pose==='fly'){ PM.poses.fly(Pb,t); PM.poses.guardStand(Pg); boy.root.position.y = 1; lift = 0.4; }
+  else if (pose==='jump'){ PM.poses.jump(Pb, 4 - (t % 2) * 6, +(q.get('style')||0)); PM.poses.dazed(Pg,t); lift = 0.5; }
+  else if (pose==='toot'){ PM.poses.tootJump(Pb); boy.spin.rotation.x = -(t*6) % (Math.PI*2); PM.poses.dazed(Pg,t); }
+  else if (pose==='show'){ PM.poses.show(Pb,t,suit); PM.poses.guardStand(Pg); wind = 0.12; }
   PM.applyPose(boy, Pb, 30, dt); PM.applyPose(guard, Pg, 30, dt);
-  cam.position.set(Math.sin(yaw)*-dist, ty+0.25, Math.cos(yaw)*-dist); cam.lookAt(0, ty, 0);
+  PM.liveliness(boy, dt, 0); PM.liveliness(guard, dt, 0);
+  boy.updateCloth(t, wind, lift);
+  cam.position.set(Math.sin(yaw)*-dist, ty+0.25, Math.cos(yaw)*-dist); cam.lookAt(solo ? 0 : 0, ty, 0);
   R.render(scene, cam); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 </script></body></html>

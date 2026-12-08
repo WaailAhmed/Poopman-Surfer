@@ -346,6 +346,39 @@
       o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.05);
       this._env(g, t, 0.12, 0.002, 0.06); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + 0.08);
     }
+    /** school bell (replaces the train horn in the corridor) */
+    bell() {
+      if (!this.ok) return;
+      const c = this.ctx, t = c.currentTime;
+      for (let i = 0; i < 14; i++) {
+        const tt = t + i * 0.055;
+        for (const f of [1720, 2310, 3170]) {
+          const o = c.createOscillator(), og = c.createGain();
+          o.type = 'sine'; o.frequency.value = f * (1 + (i % 2) * 0.004);
+          this._env(og, tt, 0.05, 0.002, 0.09); o.connect(og); og.connect(this.sfx); o.start(tt); o.stop(tt + 0.12);
+        }
+      }
+    }
+    /** cash register for the wardrobe */
+    buy() {
+      if (!this.ok) return;
+      const c = this.ctx, t = c.currentTime;
+      this._noise(t, 0.08, 'highpass', 3000, 0.8, 0.2, 0.06);
+      [[1046.5, 0.06], [1318.5, 0.12], [1568, 0.18], [2093, 0.24]].forEach(([f, d]) => {
+        const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f;
+        this._env(g, t + d, 0.16, 0.003, 0.25); o.connect(g); g.connect(this.sfx); o.start(t + d); o.stop(t + d + 0.3);
+      });
+    }
+    /** wet squelch when a slide lands */
+    squish() {
+      if (!this.ok) return;
+      const c = this.ctx, t = c.currentTime;
+      const n = this._noise(t, 0.3, 'lowpass', 900, 3, 0.3, 0.25);
+      n.f.frequency.setValueAtTime(1200, t); n.f.frequency.exponentialRampToValueAtTime(180, t + 0.25);
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(320, t + 0.08); o.frequency.exponentialRampToValueAtTime(90, t + 0.2);
+      this._env(g, t, 0.3, 0.005, 0.18); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + 0.25);
+    }
     // ---------------- voice lines ----------------
     // Spoken with the player's own device voice (natural Google/Siri/Edge voices, preferring
     // Indian/Pakistani English so "Munawwar" and "ber" sound right). The recorded clip is the backup.

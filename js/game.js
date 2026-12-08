@@ -21,7 +21,8 @@
       $('stage').appendChild(r.domElement);
       this.scene = new T.Scene();
       this.camera = new T.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 420);
-      this.scene.add(new T.HemisphereLight(0xd6ecff, 0x9a7b55, 1.35));
+      this.hemi = new T.HemisphereLight(0xd6ecff, 0x9a7b55, 1.35);
+      this.scene.add(this.hemi);
       const sun = (this.sun = new T.DirectionalLight(0xfff0d6, 2.5));
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
@@ -30,7 +31,7 @@
       this.scene.add(sun, sun.target);
 
       // ---------- world & actors ----------
-      this.world = new PM.World(this.scene);
+      this.worlds = {};
       this.spawner = new PM.Spawner(this.scene);
       this.boy = PM.buildPoopMan();
       this.guard = PM.buildGuard();
@@ -49,6 +50,16 @@
 
       this.best = +(localStorage.getItem('pm-best') || 0);
       this.totalPoop = +(localStorage.getItem('pm-total') || 0);
+      // the poop bank: every poop you pick up is saved and can be spent in the wardrobe
+      // (players from before the wardrobe start with everything they've collected so far)
+      if (localStorage.getItem('pm-bank') === null) localStorage.setItem('pm-bank', this.totalPoop);
+      this.wallet = +(localStorage.getItem('pm-bank') || 0);
+      try { this.owned = JSON.parse(localStorage.getItem('pm-suits') || '["classic"]'); } catch (e) { this.owned = ['classic']; }
+      if (!this.owned.includes('classic')) this.owned.push('classic');
+      this.suit = this.owned.includes(localStorage.getItem('pm-suit')) ? localStorage.getItem('pm-suit') : 'classic';
+      this.boy.setSuit(this.suit);
+      this.sq = { s: 1, v: 0 }; this.landT = 0; this.flip = null; this.jumpStyle = 0; this.wardYaw = 0; this.wardIdx = 0;
+      this.setTheme(localStorage.getItem('pm-theme') || 'school', true);
       this.setupInput();
       this.setupUI();
       this.toMenu();
@@ -62,16 +73,33 @@
 
     get canCollect() { return this.state === 'run'; }
 
+    /** switch between the school corridor and the city railway */
+    setTheme(id, initial) {
+      if (!PM.THEMES[id]) id = 'school';
+      this.themeId = id;
+      localStorage.setItem('pm-theme', id);
+      if (!this.worlds[id]) this.worlds[id] = id === 'school' ? new PM.SchoolWorld(this.scene) : new PM.World(this.scene);
+      for (const k in this.worlds) this.worlds[k].group.visible = k === id;
+      const w = (this.world = this.worlds[id]);
+      this.scene.background = w.bg; this.scene.fog = w.fogObj;
+      const L = w.light;
+      this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.ground); this.hemi.intensity = L.hemi;
+      this.sun.color.set(L.sun); this.sun.intensity = L.sunI;
+      this.spawner.setTheme(id);
+      const n = $('themeName'); if (n) { n.textContent = id === 'school' ? 'School' : 'City'; $('themeIcon').textContent = id === 'school' ? '🏫' : '🚆'; }
+      if (!initial) this.warmup();
+    }
+
     /** Compile every shader and upload every texture up front, so the run never stutters. */
     warmup() {
       const sp = this.spawner;
       for (const t of Object.keys(PM.POWERS)) sp.addBer(1, -40, 0, t);
-      for (const k of ['ramp', 'hurdle', 'over', 'lights']) sp._get(k, { ramp: PM.makeRamp, hurdle: PM.makeHurdle, over: PM.makeOverhead, lights: PM.makeHeadlights }[k]);
-      for (let i = 0; i < PM.schemeCount; i++) { const car = sp._get('car', PM.makeCar); car.userData.setScheme(i, true); }
+      sp.warm();
       this.puffs.emit(this.tmp.set(0, -50, 0), this.tmp2.set(0, 0, 0), { life: 0.01 });
       this.stars.emit(this.tmp.set(0, -50, 0), this.tmp2.set(0, 0, 0), { life: 0.01 });
       this.flies.visible = true; this.dazed.forEach((s) => (s.visible = true));
       this.guard.cap.visible = true; this.guard.stick.visible = true;
+      for (const k in this.boy.outfits) for (const m of this.boy.outfits[k]) m.visible = true;
       const seen = new Set();
       this.scene.traverse((o) => {
         const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -79,6 +107,7 @@
       });
       if (this.scene.background && this.scene.background.isTexture) this.renderer.initTexture(this.scene.background);
       this.renderer.compile(this.scene, this.camera);
+      this.boy.setSuit(this.suit);
       this.resetRun();
     }
 
@@ -94,6 +123,8 @@
         lastGround: 0, flying: false, invuln: 0, stumble: 0, coyote: 0, splatAcc: 0, airT: 0 };
       this.power = { fly: 0, magnet: 0, jump: 0, double: 0 };
       this.score = 0; this.poops = 0; this.dist = 0; this.runTime = 0; this.speed = 0; this.streak = 0; this.lastPlop = 0;
+      this.sq = { s: 1, v: 0 }; this.landT = 0; this.flip = null;
+      this.boy.spin.rotation.x = 0; this.boy.body.scale.set(1, 1, 1);
       this.guardS = { gap: 0, target: 0, mode: 'start', timer: 0, x: 0.36, y: 0, z: 0, whistle: 0, turn: 0 };
       this.shake = 0; this.stateT = 0;
       clearTimeout(this.sayT); clearTimeout(this.sayT2); $('bubble').classList.remove('show');
@@ -111,12 +142,15 @@
       A.fartEngine(false);
     }
     toMenu() {
+      this.camSnap = this.state !== 'wardrobe';
       this.state = 'menu';
       $('startBanner').classList.remove('show');
       this.resetRun();
       this.ui('menu');
+      this.boy.setSuit(this.suit);
+      this.guard.root.visible = true;
       $('best').textContent = Math.floor(this.best).toLocaleString();
-      $('total').textContent = this.totalPoop.toLocaleString();
+      $('wallet').textContent = this.wallet.toLocaleString();
       if (A.ctx) A.setMusicLevel(1);
     }
     start() {
@@ -168,6 +202,8 @@
       // persist stats
       this.totalPoop += this.poops;
       localStorage.setItem('pm-total', this.totalPoop);
+      this.wallet += this.poops;
+      localStorage.setItem('pm-bank', this.wallet);
       this.newBest = this.score > this.best;
       if (this.newBest) { this.best = Math.floor(this.score); localStorage.setItem('pm-best', this.best); }
     }
@@ -179,6 +215,8 @@
       $('ovDist').textContent = Math.floor(this.dist).toLocaleString() + ' m';
       $('ovBest').textContent = Math.floor(this.best).toLocaleString();
       $('newBest').style.display = this.newBest ? 'block' : 'none';
+      $('ovBank').textContent = '+' + this.poops.toLocaleString();
+      $('ovWallet').textContent = this.wallet.toLocaleString();
       $('ovReason').textContent = this.caughtReason === 'crash' ? 'Poop Man ran into trouble... and Munawwar got him!' : 'Stumbled twice — Munawwar caught up!';
       A.setMusicLevel(0.55);
     }
@@ -189,7 +227,14 @@
         const k = e.code;
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(k)) e.preventDefault();
         if (e.repeat) return;
-        if (this.state === 'menu') { if (k === 'Space' || k === 'Enter' || k === 'ArrowUp') this.start(); return; }
+        if (this.state === 'menu') { if (k === 'Space' || k === 'Enter' || k === 'ArrowUp') this.start(); else if (k === 'KeyW' || k === 'KeyC') this.openWardrobe(); return; }
+        if (this.state === 'wardrobe') {
+          if (k === 'ArrowLeft' || k === 'KeyA') this.wardStep(-1);
+          else if (k === 'ArrowRight' || k === 'KeyD') this.wardStep(1);
+          else if (k === 'Enter' || k === 'Space') this.wardAction();
+          else if (k === 'Escape' || k === 'Backspace') this.closeWardrobe();
+          return;
+        }
         if (this.state === 'over') { if (k === 'Space' || k === 'Enter') this.start(); return; }
         if (k === 'Escape' || k === 'KeyP') { this.pause(this.state === 'run'); return; }
         if (this.state !== 'run') return;
@@ -200,8 +245,10 @@
       });
       const el = $('stage');
       let sx = 0, sy = 0, used = false, tracking = false;
-      const down = (x, y) => { sx = x; sy = y; used = false; tracking = true; };
+      let lastX = 0;
+      const down = (x, y) => { sx = x; sy = y; lastX = x; used = false; tracking = true; };
       const move = (x, y) => {
+        if (tracking && this.state === 'wardrobe') { this.wardYaw += (x - lastX) * 0.012; lastX = x; this.wardDrag = 1.2; return; }
         if (!tracking || used || this.state !== 'run') return;
         const dx = x - sx, dy = y - sy;
         if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
@@ -222,13 +269,16 @@
         const nl = PM.clamp(p.lane + (a === 'left' ? -1 : 1), 0, 2);
         if (nl === p.lane) { A.bonk(); this.shake = Math.max(this.shake, 0.12); return; }
         p.prevLane = p.lane; p.lane = nl;
+        if (p.grounded && !p.slide) { this.sq.s = 0.92; this.sq.v = 0; }
         A.jump();
       } else if (a === 'jump') {
         if (p.flying) return;
         if (p.grounded || p.coyote > 0) {
           const toot = this.power.jump > 0;
           p.vy = toot ? TOOT_V : JUMP_V; p.grounded = false; p.coyote = 0; p.slide = 0; p.slideQueued = false; p.airT = 0;
-          if (toot) { A.toot(1.2); this.fartBurst(14, 1.3); } else A.jump();
+          this.sq.s = 1.16; this.sq.v = 0; this.landT = 0;
+          this.jumpStyle = PM.pick([0, 0, 1, 1, 2]);
+          if (toot) { A.toot(1.2); this.fartBurst(14, 1.3); this.flip = { t: 0, dur: 0.78 }; } else A.jump();
         }
       } else if (a === 'slide') {
         if (p.flying) return;
@@ -239,11 +289,18 @@
     startSlide() {
       const p = this.player;
       p.slide = SLIDE_T; p.slideQueued = false; p.splatAcc = 0;
-      A.splash();
-      const y = this.surfaceY();
-      for (let i = 0; i < 30; i++) {
-        const a = Math.random() * Math.PI * 2, s = PM.rand(1.5, 4.5);
-        this.drops.emit(p.x + Math.cos(a) * 0.3, y + 0.2, p.z + Math.sin(a) * 0.3, Math.cos(a) * s, PM.rand(3.5, 8), -this.speed * 0.8 + Math.sin(a) * s, PM.rand(0.05, 0.12));
+      A.splash(); A.squish();
+      this.sq.s = 0.8; this.sq.v = 0; this.landT = 0;
+      const y = this.surfaceY(), y0 = y === null ? p.y + 0.15 : y + 0.1;
+      // a crown of brown splash around his bum
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2 + Math.random() * 0.2, s = PM.rand(2.2, 4.8);
+        this.drops.emit(p.x + Math.cos(a) * 0.35, y0 + 0.1, p.z + Math.sin(a) * 0.35, Math.cos(a) * s, PM.rand(4.5, 9), -this.speed * 0.75 + Math.sin(a) * s * 0.6, PM.rand(0.05, 0.12));
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.puffs.emit(this.tmp.set(p.x + Math.cos(a) * 0.4, y0 + 0.25, p.z + Math.sin(a) * 0.3), this.tmp2.set(Math.cos(a) * 2.5, PM.rand(0.5, 2), -this.speed * 0.6),
+          { life: PM.rand(0.4, 0.6), s0: 0.3, s1: PM.rand(0.9, 1.4), alpha: 0.75, color: PM.pick([0x7a4518, 0x8f5a27, 0x6b3b15]), drag: 4 });
       }
       if (y !== null) this.splats.add(p.x, y, p.z + 0.2, PM.rand(1.6, 2.0));
     }
@@ -368,7 +425,11 @@
           p.vy -= GRAV * h; p.y += p.vy * h; p.airT += h;
           if (p.vy <= 0 && p.y <= gnd && p.y > gnd - STEP - 0.4) {
             p.y = gnd; p.grounded = true;
-            if (p.airT > 0.35) { A.land(); if (this.power.jump > 0) this.fartBurst(6, 0.8); }
+            if (p.airT > 0.35) {
+              A.land(); if (this.power.jump > 0) this.fartBurst(6, 0.8);
+              if (!p.slideQueued) { this.sq.s = PM.clamp(1 - p.airT * 0.28, 0.72, 0.9); this.sq.v = 0; this.landT = 0.2; }
+              for (let i = 0; i < 4; i++) this.puffs.emit(this.tmp.set(p.x + PM.rand(-0.3, 0.3), p.y + 0.1, p.z + 0.2), this.tmp2.set(PM.rand(-1.5, 1.5), 0.4, -this.speed * 0.6), { life: 0.4, s0: 0.25, s1: 0.8, alpha: 0.45, color: 0xd8c8a8, drag: 4 });
+            }
             p.airT = 0;
             if (p.slideQueued) this.startSlide();
           }
@@ -454,14 +515,25 @@
     animate(dt) {
       const p = this.player, boy = this.boy, P = PM.newPose(), Pg = PM.newPose(), t = performance.now() / 1000;
       boy.phase = (boy.phase || 0) + dt * Math.PI * 2 * (1.45 + this.speed * 0.05);
-      let k = 18;
-      if (this.state === 'menu') { PM.poses.photoBoy(P, t); PM.poses.photoGuard(Pg, t); k = 6; }
+      let k = 18, wind = 0.1, lift = 0;
+      if (this.state === 'menu') { PM.poses.photoBoy(P, t); PM.poses.photoGuard(Pg, t); k = 6; wind = 0.06; }
+      else if (this.state === 'wardrobe') { PM.poses.show(P, t, this.wardSuit()); k = 7; wind = 0.14; }
       else if (this.state === 'run' || this.state === 'paused') {
-        if (p.flying) PM.poses.fly(P, t);
-        else if (p.slide > 0) { PM.poses.slide(P, t); k = 24; }
-        else if (!p.grounded) { if (this.power.jump > 0) PM.poses.tootJump(P, p.vy, t); else PM.poses.jump(P, p.vy, t); k = 16; }
+        const lat = PM.clamp((PM.laneX(p.lane) - p.x) / C.LANE, -1, 1);
+        if (p.flying) { PM.poses.fly(P, t); wind = 1; lift = 0.05; }
+        else if (p.slide > 0) { PM.poses.slide(P, SLIDE_T - p.slide, 1 - p.slide / SLIDE_T); k = 26; wind = 0.75; }
+        else if (!p.grounded) {
+          if (this.flip) PM.poses.tootJump(P); else PM.poses.jump(P, p.vy, this.jumpStyle);
+          k = this.flip ? 22 : 16; wind = 0.8; lift = PM.clamp(-p.vy * 0.04, -0.35, 0.5);
+        }
         else if (p.stumble > 0) PM.poses.stumble(P, 0.55 - p.stumble, boy.phase);
-        else { PM.poses.run(P, boy.phase, PM.clamp(this.speed / 16, 0.3, 1.1)); k = 24; }
+        else { PM.poses.run(P, boy.phase, PM.clamp(this.speed / 16, 0.3, 1.1), lat); k = 24; wind = PM.clamp(this.speed / 30, 0.35, 0.9); }
+        // landing crouch
+        if (this.landT > 0 && p.grounded && !p.slide) {
+          const f = this.landT / 0.2, add = (n, x) => { (P.j[n] || (P.j[n] = [0, 0, 0]))[0] += x; };
+          add('knL', 0.7 * f); add('knR', 0.7 * f); add('hipL', -0.35 * f); add('hipR', -0.35 * f); add('spine', 0.3 * f); add('elL', -0.3 * f); add('elR', -0.3 * f);
+          P.by -= 0.13 * f;
+        }
         if (this.guardS.whistle > 0) PM.poses.guardWhistle(Pg, boy.phase * 0.95, t); else PM.poses.guardRun(Pg, boy.phase * 0.95, 0.9, t);
       } else {
         const st = this.stateT;
@@ -469,10 +541,31 @@
         if (this.guardS.gap > 0.6) PM.poses.guardRun(Pg, boy.phase, 0.9, t); else { PM.poses.photoGuard(Pg, t); this.guard.stick.visible = false; }
         k = st < 0.9 ? 14 : 7;
       }
-      if (this.state !== 'paused') { PM.applyPose(boy, P, k, dt); PM.applyPose(this.guard, Pg, this.state === 'menu' ? 6 : 16, dt); }
+      if (this.state !== 'paused') {
+        PM.applyPose(boy, P, k, dt); PM.applyPose(this.guard, Pg, this.state === 'menu' ? 6 : 16, dt);
+        this.landT = Math.max(0, this.landT - dt);
+        // squash & stretch spring (feet stay planted: the body group pivots at the ground)
+        const sq = this.sq;
+        sq.v += ((1 - sq.s) * 260 - sq.v * 17) * dt; sq.s += sq.v * dt;
+        const sy = PM.clamp(sq.s, 0.65, 1.3), sxz = 1 / Math.sqrt(sy);
+        boy.body.scale.set(sxz, sy, sxz);
+        // Toot Jump front flip
+        if (this.flip) {
+          this.flip.t += dt * (p.grounded ? 5 : 1);
+          const u = PM.clamp(this.flip.t / this.flip.dur, 0, 1);
+          boy.spin.rotation.x = Math.PI * 2 * (u * u * (3 - 2 * u));
+          if (u >= 1) { boy.spin.rotation.x = 0; this.flip = null; }
+        }
+        PM.liveliness(boy, dt, (p.grounded ? 0 : -p.vy * 0.4) + (1 - sq.s) * 20);
+        PM.liveliness(this.guard, dt, 0);
+        boy.updateCloth(t, wind, lift);
+      }
 
       // place the boy
-      if (this.state !== 'menu') {
+      if (this.state === 'wardrobe') {
+        if (this.wardDrag > 0) this.wardDrag -= dt; else this.wardYaw += dt * 0.55;
+        boy.root.position.set(0, 0, 0); boy.root.rotation.set(0, this.wardYaw, 0); boy.root.visible = true;
+      } else if (this.state !== 'menu') {
         const turn = this.state === 'run' ? PM.clamp(this.stateT / 0.3, 0, 1) : 1;
         boy.root.position.set(p.x, p.y, p.z);
         boy.root.rotation.y = Math.PI * PM.smooth(turn);
@@ -487,12 +580,17 @@
           for (let i = 0; i < n; i++) this.puffs.emit(this.tmp, this.tmp2.set(PM.rand(-1.2, 1.2), PM.rand(-2.5, 0), PM.rand(2, 5)),
             { life: PM.rand(0.8, 1.2), s0: 0.35, s1: PM.rand(1.6, 2.6), alpha: 0.75, color: PM.pick([0xa8d64f, 0xc6e27a, 0x8fbf3f, 0xd8e8a0]), drag: 2, grav: 0.4 });
         }
-        if (p.slide > 0 && p.grounded && Math.random() < 0.8) {
-          const y = p.y + 0.15;
-          this.drops.emit(p.x + PM.rand(-0.35, 0.35), y, p.z - 0.4, PM.rand(-2, 2), PM.rand(2, 4.5), -this.speed * 0.9, PM.rand(0.04, 0.08));
+        if (p.slide > 0 && p.grounded) {
+          const y = p.y + 0.15, n = Math.floor(dt * 90 + Math.random());
+          for (let i = 0; i < n; i++) {
+            const sd = i % 2 ? 1 : -1;
+            this.drops.emit(p.x + sd * PM.rand(0.25, 0.4), y, p.z - PM.rand(0.1, 0.5), sd * PM.rand(2.2, 4.5), PM.rand(2.5, 5.5), -this.speed * 0.55, PM.rand(0.04, 0.09));
+          }
+          if (Math.random() < dt * 14) this.puffs.emit(this.tmp.set(p.x, y + 0.1, p.z + 0.3), this.tmp2.set(PM.rand(-1, 1), 0.6, -this.speed * 0.4), { life: 0.35, s0: 0.25, s1: 0.7, alpha: 0.5, color: 0x8f5a27, drag: 3 });
         }
-        if (this.power.magnet > 0) {
+        if (this.power.magnet > 0 || this.suit === 'mummy') {
           const t2 = t * 6;
+          this.flies.visible = true;
           this.flies.position.set(p.x, p.y + 1.25, p.z);
           this.flies.children.forEach((f, i) => {
             const a = t2 + (i * Math.PI) / 2, r = 0.7 + Math.sin(t2 * 0.7 + i) * 0.15;
@@ -500,12 +598,16 @@
             f.rotation.y = -a;
             f.children.forEach((w) => { if (w.userData.s) w.rotation.z = w.userData.s * Math.sin(t * 90) * 0.8; });
           });
-          if (Math.random() < dt * 6) this.puffs.emit(this.tmp.set(p.x + PM.rand(-0.5, 0.5), p.y + PM.rand(0.4, 1.6), p.z + 0.3), this.tmp2.set(0, 1.2, -this.speed * 0.85), { life: 0.9, s0: 0.25, s1: 0.8, alpha: 0.35, color: 0x9ccf4a, drag: 1 });
+          if (this.power.magnet > 0 && Math.random() < dt * 6) this.puffs.emit(this.tmp.set(p.x + PM.rand(-0.5, 0.5), p.y + PM.rand(0.4, 1.6), p.z + 0.3), this.tmp2.set(0, 1.2, -this.speed * 0.85), { life: 0.9, s0: 0.25, s1: 0.8, alpha: 0.35, color: 0x9ccf4a, drag: 1 });
         }
         if (this.power.double > 0 && Math.random() < dt * 8) {
           this.stars.emit(this.tmp.set(p.x + PM.rand(-0.5, 0.5), p.y + PM.rand(0.2, 1.8), p.z), this.tmp2.set(0, 1, -this.speed * 0.9), { life: 0.5, s0: 0.25, s1: 0.05, alpha: 1, color: 0xffc400, drag: 1 });
         }
       }
+      if (this.state === 'wardrobe' && this.wardSuit() === 'mummy') {
+        const t2 = t * 6; this.flies.visible = true; this.flies.position.set(0, 1.35, 0);
+        this.flies.children.forEach((f, i) => { const a = t2 + (i * Math.PI) / 2; f.position.set(Math.cos(a) * 0.6, Math.sin(t2 * 1.3 + i * 2) * 0.3, Math.sin(a) * 0.6); f.rotation.y = -a; f.children.forEach((w) => { if (w.userData.s) w.rotation.z = w.userData.s * Math.sin(t * 90) * 0.8; }); });
+      } else if (!((this.state === 'run' || this.state === 'paused') && (this.power.magnet > 0 || this.suit === 'mummy'))) this.flies.visible = false;
       // dazed stars after a crash
       const showDazed = this.state === 'caught' || this.state === 'over';
       this.boy.headTop.getWorldPosition(this.tmp);
@@ -525,13 +627,22 @@
         const dist = 3.7, off = -dist * Math.tan((25 * Math.PI) / 180) * cam.aspect * 0.4;
         menuPos.set(off + sway, 1.68, dist); menuLook.set(off, 1.42, 0);
       } else { menuPos.set(sway, 1.5, 5.4); menuLook.set(0, 1.5, 0); }
-      this.camY = PM.damp(this.camY, p.flying ? p.y - 1.2 : p.lastGround, p.flying ? 3 : 5, dt);
+      // follow big Toot Jumps part of the way up so Poop Man never leaves the top of the screen
+      const lift = !p.flying && !p.grounded && this.power.jump > 0 ? Math.max(0, p.y - p.lastGround - 1.2) * 0.6 : 0;
+      this.camY = PM.damp(this.camY, p.flying ? p.y - 1.2 : p.lastGround + lift, p.flying ? 3 : 5, dt);
       // tall portrait phones: pull the camera back/up and follow the lanes less so all 3 lanes stay in view
       const pk = PM.clamp((1 - cam.aspect) / 0.55, 0, 1);
       const chasePos = new T.Vector3(p.x * (0.82 - 0.35 * pk), this.camY + 4.3 + 1.6 * pk, p.z + 7.4 + 2.6 * pk);
       const chaseLook = new T.Vector3(p.x * (0.9 - 0.3 * pk), this.camY + 1.5 - 0.2 * pk, p.z - 9);
       this.portraitFov = 13 * pk;
-      if (this.state === 'menu') { this.camPos.copy(menuPos); this.camLook.copy(menuLook); }
+      if (this.state === 'menu' || this.state === 'wardrobe') {
+        if (this.state === 'wardrobe') {
+          if (cam.aspect > 1.15) { const d = 3.4, off = -d * Math.tan((25 * Math.PI) / 180) * cam.aspect * 0.36; menuPos.set(off, 1.3, d); menuLook.set(off, 1.0, 0); }
+          else { menuPos.set(0, 1.35, 4.6); menuLook.set(0, 0.82, 0); }
+        }
+        const a = this.camSnap ? 1 : 1 - Math.exp(-5 * dt);
+        this.camPos.lerp(menuPos, a); this.camLook.lerp(menuLook, a); this.camSnap = false;
+      }
       else if (this.state === 'run' || this.state === 'paused') {
         const k = PM.smooth(this.stateT / 1.3);
         this.camPos.lerpVectors(menuPos, chasePos, k);
@@ -557,6 +668,13 @@
     // =========================================================== HUD / UI
     setupUI() {
       $('play').addEventListener('click', () => this.start());
+      $('wardBtn').addEventListener('click', () => { A.unlock(); A.click(); this.openWardrobe(); });
+      $('themeBtn').addEventListener('click', () => { A.unlock(); A.click(); this.setTheme(this.themeId === 'school' ? 'city' : 'school'); this.toMenu(); });
+      $('wrBack').addEventListener('click', () => { A.click(); this.closeWardrobe(); });
+      $('wrPrev').addEventListener('click', () => this.wardStep(-1));
+      $('wrNext').addEventListener('click', () => this.wardStep(1));
+      $('wrAct').addEventListener('click', () => this.wardAction());
+      $('wrDots').innerHTML = PM.SUITS.map(() => '<i></i>').join('');
       $('again').addEventListener('click', () => this.start());
       $('toMenu').addEventListener('click', () => { A.click(); this.toMenu(); });
       $('pauseBtn').addEventListener('click', () => { A.click(); this.pause(true); });
@@ -579,6 +697,60 @@
         $('powers').appendChild(row);
         this.powerRows[k] = row;
       }
+    }
+    // =========================================================== wardrobe
+    wardSuit() { return PM.SUITS[this.wardIdx].id; }
+    openWardrobe() {
+      if (this.state !== 'menu') return;
+      this.state = 'wardrobe'; this.stateT = 0;
+      this.wardIdx = Math.max(0, PM.SUITS.findIndex((s) => s.id === this.suit));
+      this.wardYaw = 0; this.wardDrag = 0;
+      this.guard.root.visible = false;
+      this.ui('wardrobe');
+      this.renderWard();
+    }
+    closeWardrobe() {
+      if (this.state !== 'wardrobe') return;
+      this.boy.setSuit(this.suit);
+      this.boy.root.rotation.set(0, 0, 0); this.boy.root.position.set(-0.36, 0, 0);
+      this.toMenu();
+    }
+    wardStep(d) {
+      A.click();
+      this.wardIdx = (this.wardIdx + d + PM.SUITS.length) % PM.SUITS.length;
+      this.wardYaw = d > 0 ? -0.4 : 0.4;
+      this.sq.s = 0.85; this.sq.v = 0;
+      this.renderWard();
+    }
+    wardAction() {
+      const S = PM.SUITS[this.wardIdx], btn = $('wrAct');
+      if (this.owned.includes(S.id)) {
+        if (this.suit !== S.id) { this.suit = S.id; localStorage.setItem('pm-suit', S.id); A.powerUp(); this.sq.s = 1.2; }
+      } else if (this.wallet >= S.price) {
+        this.wallet -= S.price; this.owned.push(S.id); this.suit = S.id;
+        localStorage.setItem('pm-bank', this.wallet); localStorage.setItem('pm-suits', JSON.stringify(this.owned)); localStorage.setItem('pm-suit', S.id);
+        A.buy(); this.sq.s = 1.25; this.sq.v = 0;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2; this.stars.emit(this.tmp.set(0, 1.1, 0.2), this.tmp2.set(Math.cos(a) * 3, PM.rand(1, 5), Math.sin(a) * 3), { life: 0.9, s0: 0.3, s1: 0.08, alpha: 1, color: PM.pick([0xffe066, 0xffd447, 0xffffff, S.color]), drag: 2, grav: -4 }); }
+        $('wrMsg').textContent = `${S.name} is yours! Wear it with pride.`;
+      } else {
+        A.bonk(); btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake');
+        $('wrMsg').textContent = `Need ${(S.price - this.wallet).toLocaleString()} more poop. Go collect some!`;
+        return;
+      }
+      this.renderWard(true);
+    }
+    renderWard(keepMsg) {
+      const S = PM.SUITS[this.wardIdx], own = this.owned.includes(S.id), btn = $('wrAct');
+      this.boy.setSuit(S.id);
+      $('wrName').textContent = S.name; $('wrName').style.color = S.color;
+      $('wrDesc').textContent = S.desc;
+      $('wrBank').textContent = this.wallet.toLocaleString();
+      btn.className = 'big';
+      if (own && this.suit === S.id) { btn.textContent = '✓ EQUIPPED'; btn.classList.add('equipped'); }
+      else if (own) btn.textContent = 'WEAR IT';
+      else { btn.innerHTML = `BUY &nbsp;<span class="em">💩</span> ${S.price.toLocaleString()}`; btn.classList.add(this.wallet >= S.price ? 'buy' : 'locked'); }
+      [...$('wrDots').children].forEach((d, i) => { d.classList.toggle('on', i === this.wardIdx); d.classList.toggle('own', this.owned.includes(PM.SUITS[i].id)); });
+      if (!keepMsg) $('wrMsg').textContent = own ? 'Swipe or drag Poop Man to spin him round.' : 'Every 💩 you collect goes into your poop bank. Spend it here!';
     }
     ui(mode) {
       document.body.dataset.mode = mode;

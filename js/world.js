@@ -120,8 +120,9 @@
         gr.addColorStop(0, '#2b8ae0'); gr.addColorStop(0.35, '#6fbcf2'); gr.addColorStop(0.55, '#bfe2f7'); gr.addColorStop(0.66, '#f8e2b8'); gr.addColorStop(1, '#f8e2b8');
         g.fillStyle = gr; g.fillRect(0, 0, w, h);
       }), { wrap: false });
-      this.scene.background = sky;
-      this.scene.fog = new T.Fog(0xf8e2b8, 75, 285);
+      this.scene.background = this.bg = sky;
+      this.scene.fog = this.fogObj = new T.Fog(0xf8e2b8, 75, 285);
+      this.light = { sky: 0xd6ecff, ground: 0x9a7b55, hemi: 1.35, sun: 0xfff0d6, sunI: 2.5 };
       // distant skyline backdrop
       const skyline = PM.tex(PM.canvas(2048, 256, (g, w, h) => {
         const rnd = PM.seeded(31);

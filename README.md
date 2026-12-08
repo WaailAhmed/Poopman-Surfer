@@ -1,7 +1,8 @@
 # 💩 Poopman Surfer
 
-A 3D endless-runner parody. Poop Man ate Chowkidar Munawwar's ber (jujube), and now he's running down the
-railway tracks of a sunny Karachi-style neighbourhood. Collect poop, eat bers for power-ups, and don't get caught!
+A 3D endless-runner parody. Poop Man ate Chowkidar Munawwar's ber (jujube), and now he's running down the corridor
+of Govt. Poop High School (or, if you pick the City map, the railway tracks of a sunny Karachi-style neighbourhood).
+Collect poop, eat bers for power-ups, spend your poop on silly suits, and don't get caught!
 
 ## Play
 
@@ -21,9 +22,17 @@ railway tracks of a sunny Karachi-style neighbourhood. Collect poop, eat bers fo
 
 ## Rules
 
-* **Trains, ramps and barriers.** Hit something head-on and Munawwar catches you. Bump into a train from the side
-  and you stumble; stumble again while he's close and you're caught.
-* **Ramps** lead onto train roofs. Low red-and-white barriers must be jumped, and "JHUK JA!" signs must be slid under.
+* **Maps.** Tap the map button on the title screen to switch between the **School** corridor and the **City** tracks.
+* **Obstacles.** In school: stacked-desk wagons (some roll towards you, ringing the school bell), blackboard ramps
+  up onto the desk stacks, desk-benches to jump, and "JHUK JA!" blackboards to slide under. In the city: trains,
+  ramps, barriers and signs. Hit something head-on and Munawwar catches you. Bump into one from the side and you
+  stumble; stumble again while he's close and you're caught.
+* **Poop bank.** Every poop you collect is saved to your poop bank (in your browser) when a run ends.
+* **Wardrobe** (button above RUN): spend your poop on suits.
+  * **Classic Poop Man**: the red polo (free)
+  * **Super Poop** (250 💩): dirty torn cape with a big P, undies on the outside
+  * **Toilet Paper Mummy** (750 💩): wrapped in 3-ply, flies included
+  * **Dulha Poop Man** (1,500 💩): sherwani, turban, sehra, marigold garland, curly golden khussas
 * **Bers (power-ups).** "The Poop Man has eaten the ber!"
   * 💨 **Fart Flight**: fly over everything on a jet of farts, collecting sky poop
   * 🧲 **Stink Magnet**: poop flies to you (so do the flies)
@@ -43,9 +52,13 @@ into `js/audio-data.js` so the game also works straight from disk).
 
 | File | What it does |
 | --- | --- |
-| `js/characters.js` | 3D models of Poop Man and Munawwar, plus their animations |
-| `js/props.js` | trains, ramps, barriers, poop, bers, particles |
-| `js/world.js` | track, buildings, walls, poles, sky |
+| `js/core.js` | shared helpers: toon materials, sculpting (heads, tapered tubes), geometry merging |
+| `js/characters.js` | sculpted 3D models of Poop Man and Munawwar, plus their animations |
+| `js/suits.js` | the wardrobe suits (with simulated capes and toilet-paper streamers) |
+| `js/props.js` | city trains, ramps, barriers, poop, bers, particles |
+| `js/world.js` | the City map: track, buildings, walls, poles, sky |
+| `js/school.js` | the School map: corridor, desk wagons, blackboard ramps, desk-benches, blackboard bars |
 | `js/spawner.js` | level generator (fair obstacle patterns) |
-| `js/game.js` | game loop, controls, physics, chase, power-ups, camera, HUD |
+| `js/game.js` | game loop, controls, physics, chase, power-ups, poop bank, wardrobe, camera, HUD |
+| `tools/model-test.html` | character viewer: `?pose=run&suit=super&view=back` etc. |
 | `js/audio.js` | music, voice lines, synthesized sound effects |

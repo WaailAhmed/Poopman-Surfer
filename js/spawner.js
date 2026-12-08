@@ -11,16 +11,20 @@
     constructor(scene) {
       this.scene = scene;
       this.obstacles = [];
-      this.pools = { car: [], ramp: [], hurdle: [], over: [], lights: [] };
-      this.poops = new T.InstancedMesh(PM.poopGeo, PM.poopMat, POOP_MAX);
-      this.poops.frustumCulled = false; this.poops.castShadow = false; this.poops.count = 0;
-      this.poopSlots = [];
+      this.pools = {};
       this.zero = new T.Matrix4().makeScale(0, 0, 0);
-      for (let i = 0; i < POOP_MAX; i++) { this.poops.setMatrixAt(i, this.zero); this.poopSlots.push({ on: false }); }
-      this.freePoop = [];
-      for (let i = POOP_MAX - 1; i >= 0; i--) this.freePoop.push(i);
-      this.activePoop = [];
-      scene.add(this.poops);
+      const makeSet = (geo, mat, max, kind) => {
+        const mesh = new T.InstancedMesh(geo, mat, max);
+        mesh.frustumCulled = false; mesh.castShadow = false; mesh.count = 0;
+        const set = { kind, mesh, slots: [], free: [], active: [] };
+        for (let i = 0; i < max; i++) { mesh.setMatrixAt(i, this.zero); set.slots.push({ on: false }); }
+        for (let i = max - 1; i >= 0; i--) set.free.push(i);
+        scene.add(mesh);
+        return set;
+      };
+      this.poopSet = makeSet(PM.poopGeo, PM.poopMat, POOP_MAX, 'poop');
+      this.poops = this.poopSet.mesh;
+      this.setTheme('city');
       this.bers = [];
       this.berPool = {};
       this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._e = new T.Euler(); this._v = new T.Vector3(); this._s = new T.Vector3(1.15, 1.15, 1.15);
@@ -28,19 +32,28 @@
     }
 
     // ---------------------------------------------------------------- pooling
-    _get(kind, make) {
-      const pool = this.pools[kind];
+    setTheme(id) {
+      this.themeId = PM.THEMES[id] ? id : 'city';
+      this.factories = PM.THEMES[this.themeId];
+    }
+    _get(kind) {
+      const key = this.themeId + ':' + kind, pool = this.pools[key] || (this.pools[key] = []);
       let o = pool.find((p) => !p.visible);
-      if (!o) { o = make(); this.scene.add(o); pool.push(o); }
+      if (!o) { o = this.factories[kind](); this.scene.add(o); pool.push(o); }
       o.visible = true;
       return o;
+    }
+    /** create one of everything for the current theme so shaders/textures are ready before the run */
+    warm() {
+      for (const k of ['ramp', 'hurdle', 'over', 'lights']) this._get(k);
+      for (let i = 0; i < this.factories.schemes; i++) this._get('car').userData.setScheme(i, true);
     }
     reset(z) {
       for (const k in this.pools) for (const o of this.pools[k]) o.visible = false;
       this.obstacles = [];
-      for (const i of this.activePoop) { this.poopSlots[i].on = false; this.freePoop.push(i); }
-      this.activePoop = [];
-      this.poops.count = 0;
+      const set = this.poopSet;
+      for (const i of set.active) { set.slots[i].on = false; set.free.push(i); }
+      set.active = []; set.mesh.count = 0;
       for (const b of this.bers) b.mesh.visible = false;
       this.bers = [];
       this.recs = [];
@@ -54,16 +67,16 @@
 
     // ---------------------------------------------------------------- placing things
     addTrain(lane, zf, cars, moving, speed) {
-      const x = PM.laneX(lane), scheme = PM.randi(0, PM.schemeCount - 1), meshes = [];
+      const x = PM.laneX(lane), scheme = PM.randi(0, this.factories.schemes - 1), meshes = [];
       for (let i = 0; i < cars; i++) {
-        const car = this._get('car', PM.makeCar);
+        const car = this._get('car');
         car.userData.setScheme(scheme, i === 0);
         car.position.set(x, 0, zf - C.CAR / 2 - i * (C.CAR + C.GAP));
         meshes.push(car);
       }
       let lights = null;
       if (moving) {
-        lights = this._get('lights', PM.makeHeadlights);
+        lights = this._get('lights');
         lights.position.set(x, 0, zf + 0.02);
         meshes.push(lights);
       }
@@ -73,7 +86,7 @@
       return o;
     }
     addRamp(lane, zf) {
-      const m = this._get('ramp', PM.makeRamp);
+      const m = this._get('ramp');
       const x = PM.laneX(lane);
       m.position.set(x, 0, zf);
       const o = { type: 'ramp', lane, x, zf, zb: zf - C.RAMP, meshes: [m] };
@@ -82,7 +95,7 @@
       return o;
     }
     addBarrier(lane, z, kind) {
-      const m = kind === 'hurdle' ? this._get('hurdle', PM.makeHurdle) : this._get('over', PM.makeOverhead);
+      const m = this._get(kind);
       const x = PM.laneX(lane);
       m.position.set(x, 0, z);
       const o = { type: kind, lane, x, zf: z + 0.25, zb: z - 0.25, meshes: [m] };
@@ -90,13 +103,13 @@
       this.recs.push({ lane, near: o.zf, far: o.zb, train: false });
       return o;
     }
-    addPoop(x, y, z) {
-      if (!this.freePoop.length) return;
-      const i = this.freePoop.pop();
-      const s = this.poopSlots[i];
-      Object.assign(s, { on: true, x, y, z, ph: Math.random() * 6.28, mag: false, vx: 0, vy: 0, vz: 0 });
-      this.activePoop.push(i);
+    _addItem(set, x, y, z) {
+      if (!set.free.length) return;
+      const i = set.free.pop();
+      Object.assign(set.slots[i], { on: true, x, y, z, ph: Math.random() * 6.28, mag: false });
+      set.active.push(i);
     }
+    addPoop(x, y, z) { this._addItem(this.poopSet, x, y, z); }
     poopLine(lane, z, n, y = 0, spacing = 2.5) { for (let i = 0; i < n; i++) this.addPoop(PM.laneX(lane), y + 1.0, z - i * spacing); }
     poopArc(lane, zc) { // over a hurdle, following a jump
       for (let i = 0; i < 7; i++) { const u = i / 6; this.addPoop(PM.laneX(lane), 1.0 + 1.55 * Math.sin(Math.PI * u), zc + 5 - u * 10); }
@@ -289,7 +302,7 @@
           const dz = o.v * dt;
           o.zf += dz; o.zb += dz;
           for (const m of o.meshes) m.position.z += dz;
-          if (!o.honked && o.zf > pz - 95) { o.honked = true; PM.audio.horn(); }
+          if (!o.honked && o.zf > pz - 95) { o.honked = true; this.factories.honk(); }
         }
         if (o.zb > pz + 14) {
           for (const m of o.meshes) m.visible = false;
@@ -297,32 +310,8 @@
         }
       }
       // poops
-      const t = this.time, m = this._m, magnet = game.power.magnet > 0;
-      const tx = p.x, ty = p.y + 0.9, tz = pz;
-      let n = 0;
-      for (let k = this.activePoop.length - 1; k >= 0; k--) {
-        const i = this.activePoop[k], s = this.poopSlots[i];
-        if (s.z > pz + 6) { this._killPoop(k, i); continue; }
-        if (magnet && !s.mag && s.z < pz + 1 && s.z > pz - 24) s.mag = true;
-        if (s.mag) {
-          const dx = tx - s.x, dy = ty - s.y, dz = tz - s.z, dist = Math.hypot(dx, dy, dz) || 1;
-          const sp = Math.min(dist / dt, 26 + game.speed);
-          s.x += (dx / dist) * sp * dt; s.y += (dy / dist) * sp * dt; s.z += (dz / dist) * sp * dt;
-        }
-        if (Math.abs(s.z - pz) < 0.9 && Math.abs(s.x - p.x) < 0.95 && s.y > p.y - 0.4 && s.y < p.y + p.height + 0.5 && game.canCollect) {
-          this._killPoop(k, i);
-          game.onPoop(s);
-          continue;
-        }
-        if (s.z < pz - 170) continue; // too far to see: skip drawing
-        this._e.set(0, Math.sin(t * 3 + s.ph) * 0.6, Math.sin(t * 2 + s.ph) * 0.08);
-        this._q.setFromEuler(this._e);
-        this._v.set(s.x, s.y - 0.42 + Math.sin(t * 4 + s.ph) * 0.07, s.z);
-        m.compose(this._v, this._q, this._s);
-        this.poops.setMatrixAt(n++, m);
-      }
-      this.poops.count = n;
-      this.poops.instanceMatrix.needsUpdate = true;
+      this._updateSet(this.poopSet, dt, game);
+      const t = this.time;
       // bers
       for (let k = this.bers.length - 1; k >= 0; k--) {
         const b = this.bers[k];
@@ -336,10 +325,37 @@
         }
       }
     }
-    _killPoop(k, i) {
-      this.poopSlots[i].on = false;
-      this.activePoop.splice(k, 1);
-      this.freePoop.push(i);
+    _updateSet(set, dt, game) {
+      const p = game.player, pz = p.z, t = this.time, m = this._m, magnet = game.power.magnet > 0;
+      const tx = p.x, ty = p.y + 0.9, tz = pz;
+      let n = 0;
+      for (let k = set.active.length - 1; k >= 0; k--) {
+        const i = set.active[k], s = set.slots[i];
+        if (s.z > pz + 6) { this._kill(set, k, i); continue; }
+        if (magnet && !s.mag && s.z < pz + 1 && s.z > pz - 24) s.mag = true;
+        if (s.mag) {
+          const dx = tx - s.x, dy = ty - s.y, dz = tz - s.z, dist = Math.hypot(dx, dy, dz) || 1;
+          const sp = Math.min(dist / dt, 26 + game.speed);
+          s.x += (dx / dist) * sp * dt; s.y += (dy / dist) * sp * dt; s.z += (dz / dist) * sp * dt;
+        }
+        if (Math.abs(s.z - pz) < 0.9 && Math.abs(s.x - p.x) < 0.95 && s.y > p.y - 0.4 && s.y < p.y + p.height + 0.5 && game.canCollect) {
+          this._kill(set, k, i);
+          game.onPoop(s);
+          continue;
+        }
+        if (s.z < pz - 170) continue; // too far to see: skip drawing
+        this._e.set(0, Math.sin(t * 3 + s.ph) * 0.6, Math.sin(t * 2 + s.ph) * 0.08); this._v.set(s.x, s.y - 0.42 + Math.sin(t * 4 + s.ph) * 0.07, s.z);
+        this._q.setFromEuler(this._e);
+        m.compose(this._v, this._q, this._s);
+        set.mesh.setMatrixAt(n++, m);
+      }
+      set.mesh.count = n;
+      set.mesh.instanceMatrix.needsUpdate = true;
+    }
+    _kill(set, k, i) {
+      set.slots[i].on = false;
+      set.active.splice(k, 1);
+      set.free.push(i);
     }
   }
   PM.Spawner = Spawner;
