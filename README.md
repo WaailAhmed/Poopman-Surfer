@@ -5,7 +5,9 @@ railway tracks of a sunny Karachi-style neighbourhood. Collect poop, eat bers fo
 
 ## Play
 
-* Easiest: double-click `index.html` (needs internet the first time for the 3D engine and fonts).
+**Play online: https://poopman-surfer.pages.dev** (works on phones too: swipe to play)
+
+* Offline: double-click `index.html` (needs internet the first time for the 3D engine and fonts).
 * Or serve it locally: `python -m http.server 8765` in this folder, then open http://localhost:8765
 
 ## Controls
