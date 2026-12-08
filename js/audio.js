@@ -365,7 +365,7 @@
         if (/en-(in|pk)/.test(lang)) s += 3; else if (/en-(gb|us|au)/.test(lang)) s += 1;
         if (/david|zira|mark|espeak|desktop/i.test(name)) s -= 8;
         if (/female|zira|samantha|victoria|karen|veena|moira|tessa|fiona/i.test(name)) s -= 0.5;
-        else if (/male/i.test(name)) s += 0.6; // a male announcer voice suits the lines best
+        else if (/male/i.test(name)) s += 0.6; // a male announcer voice suits the lines best
         if (v.localService) s += 0.5;
         if (s > bestScore) { bestScore = s; best = v; }
       }
