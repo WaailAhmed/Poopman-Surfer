@@ -1,0 +1,172 @@
+/* Poopman Surfer — UI */
+:root {
+  --brown: #6b3b15;
+  --brown-d: #3e1f08;
+  --cream: #fff4d6;
+  --yellow: #ffd447;
+  --red: #c81d25;
+  --green: #7ccf3a;
+  --ink: #1d120b;
+  --display: "Luckiest Guy", "Arial Black", Impact, sans-serif;
+  --ui: "Baloo 2", "Segoe UI", system-ui, sans-serif;
+  --urdu: "Noto Nastaliq Urdu", "Urdu Typesetting", "Segoe UI", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f8e2b8; font-family: var(--ui); color: var(--cream); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+button { font-family: var(--ui); cursor: pointer; border: 0; color: inherit; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; margin-right: 0.15em; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--brown-d); font: 800 0.85em/1.45 var(--ui); text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* ---------- screens & visibility ---------- */
+#hud, .screen, #banner, #startBanner, #bubble, #loading, #error { position: fixed; pointer-events: none; }
+.screen { inset: 0; display: flex; flex-direction: column; align-items: center; opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0.35s; }
+body[data-mode="menu"] #menu, body[data-mode="pause"] #pause, body[data-mode="over"] #over { opacity: 1; visibility: visible; pointer-events: auto; }
+#hud { inset: 0; opacity: 0; transition: opacity 0.4s; }
+body[data-mode="hud"] #hud, body[data-mode="pause"] #hud { opacity: 1; }
+body[data-mode="hud"] #pauseBtn { pointer-events: auto; }
+
+/* ---------- loading / error ---------- */
+#loading { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 40%, #8a5426, #3e1f08); font: 800 22px var(--ui); transition: opacity 0.5s, visibility 0.5s; }
+#loading .spin { font-size: 64px; animation: bounce 0.7s ease-in-out infinite alternate; }
+body:not([data-mode="loading"]) #loading { opacity: 0; visibility: hidden; }
+#error { inset: auto 0 40% 0; text-align: center; font: 700 18px var(--ui); color: #fff; padding: 20px; display: none; }
+body[data-mode="error"] #error { display: block; }
+body[data-mode="error"] #loading .spin { animation: none; }
+@keyframes bounce { from { transform: translateY(0) scale(1, 1); } to { transform: translateY(-18px) scale(0.95, 1.05); } }
+
+/* ---------- title screen ---------- */
+#menu { justify-content: space-between; padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(62, 31, 8, 0.0) 55%, rgba(62, 31, 8, 0.82) 100%); }
+.logo { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 0.82; margin-top: 4px; transform: rotate(-3deg); animation: logoIn 0.9s cubic-bezier(.2, 1.6, .4, 1) both; }
+.logo .word { position: relative; font: clamp(56px, 10vw, 112px) var(--display); color: #8a4c1c; letter-spacing: 2px;
+  -webkit-text-stroke: 9px var(--cream); paint-order: stroke fill;
+  text-shadow: 0 7px 0 var(--brown-d), 0 12px 14px rgba(0, 0, 0, 0.35); }
+.logo .word + .word { margin-top: -2px; }
+.logo .w2 { color: var(--yellow); font-size: clamp(44px, 8vw, 92px); }
+.logo .drip { position: absolute; width: 13px; border-radius: 0 0 9px 9px; background: #8a4c1c; border: 3px solid var(--cream); border-top: 0; top: 74%; transform-origin: top; animation: drip 2.6s ease-in-out infinite; }
+.logo .d1 { left: 14%; height: 26px; } .logo .d2 { left: 58%; height: 18px; animation-delay: 0.8s; } .logo .d3 { left: 40%; height: 22px; animation-delay: 1.5s; background: var(--yellow); }
+.logo .badge { position: absolute; right: -14px; bottom: 6px; transform: rotate(8deg); padding: 6px 12px 2px; border-radius: 10px; background: var(--yellow); color: var(--red); font: 26px var(--display); border: 3px solid var(--brown-d); box-shadow: 0 4px 0 var(--brown-d); }
+.logo .ur { font: 700 clamp(18px, 3vw, 26px) var(--urdu); color: var(--cream); text-shadow: 0 2px 0 var(--brown-d), 0 0 10px rgba(0, 0, 0, 0.4); margin-top: 10px; line-height: 2; }
+@keyframes logoIn { from { transform: rotate(-3deg) scale(0.3); opacity: 0; } to { transform: rotate(-3deg) scale(1); opacity: 1; } }
+@keyframes drip { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.45); } }
+
+.menu-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(640px, 100%); }
+.tag { margin: 0; font: 700 clamp(16px, 2.4vw, 21px) var(--ui); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.tag b { color: var(--yellow); }
+.big { font: clamp(24px, 4vw, 32px) var(--display); letter-spacing: 1px; color: #fff; padding: 14px 44px 8px; border-radius: 18px; background: linear-gradient(#ff5a4e, var(--red)); border: 4px solid var(--brown-d); box-shadow: 0 7px 0 var(--brown-d), 0 12px 20px rgba(0, 0, 0, 0.35); transition: transform 0.08s, box-shadow 0.08s; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); }
+.big:hover { transform: translateY(-2px) scale(1.03); }
+.big:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--brown-d); }
+#play { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.ghost { font: 800 16px var(--ui); padding: 8px 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.4); }
+.ghost:hover { background: rgba(255, 255, 255, 0.25); }
+.stats { display: flex; gap: 16px; font: 700 16px var(--ui); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+.stats b { color: var(--yellow); font-size: 19px; }
+.toggles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.toggles button { font: 800 14px var(--ui); padding: 5px 12px 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--brown-d); border: 2px solid var(--brown-d); }
+.toggles button.off { background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.6); border-color: rgba(255, 255, 255, 0.3); text-decoration: line-through; }
+.controls, .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font: 600 13px var(--ui); opacity: 0.95; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.legend span { padding: 1px 10px 0; border-radius: 999px; background: color-mix(in srgb, var(--c) 30%, transparent); border: 1.5px solid var(--c); }
+.touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .touch { display: inline; } .keys, .controls kbd { display: none; }
+  #hint b { color: var(--yellow); }
+}
+
+/* ---------- HUD ---------- */
+#pauseBtn.round { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; width: 46px; height: 46px; border-radius: 50%; background: rgba(62, 31, 8, 0.55); border: 2.5px solid rgba(255, 255, 255, 0.75); font: 900 15px var(--ui); letter-spacing: -2px; }
+.scorebox { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#score { font: clamp(34px, 5vw, 50px) var(--display); color: #fff; letter-spacing: 2px; -webkit-text-stroke: 2px var(--brown-d); text-shadow: 0 4px 0 var(--brown-d), 0 6px 10px rgba(0, 0, 0, 0.3); }
+.scorebox .row { display: flex; gap: 8px; }
+.pill { display: flex; align-items: center; gap: 6px; padding: 3px 14px 1px 8px; border-radius: 999px; background: rgba(62, 31, 8, 0.7); border: 2.5px solid rgba(255, 255, 255, 0.85); font: 26px var(--display); color: var(--yellow); }
+.pill .em { font-size: 24px; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.pill.pop { animation: pop 0.18s ease-out; }
+@keyframes pop { 50% { transform: scale(1.14); } }
+.pill.mult { display: none; color: var(--brown-d); background: var(--yellow); border-color: var(--brown-d); padding: 3px 12px 1px; }
+.pill.mult.on { display: flex; animation: wobble 0.6s ease-in-out infinite alternate; }
+@keyframes wobble { from { transform: rotate(-6deg); } to { transform: rotate(6deg) scale(1.08); } }
+#powers { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 58px); left: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pw { display: none; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(62, 31, 8, 0.66); border: 2.5px solid var(--c); font: 800 14px var(--ui); animation: slideIn 0.35s cubic-bezier(.2, 1.5, .4, 1); }
+.pw.on { display: flex; }
+.pw.ending { animation: blink 0.25s steps(2) infinite; }
+.pw .ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); font: 18px "Segoe UI Emoji", var(--display); color: #fff; }
+.pw .bar { position: relative; width: 90px; height: 9px; border-radius: 9px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.pw .bar i { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 9px; }
+@keyframes slideIn { from { transform: translateX(-120%); } }
+@keyframes blink { 50% { opacity: 0.35; } }
+#hint { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translate(-50%, 30px); display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94vw; padding: 10px 18px 8px; border-radius: 16px; background: rgba(62, 31, 8, 0.72); font: 700 15px var(--ui); opacity: 0; transition: opacity 0.5s, transform 0.5s; }
+#hint.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- "the Poop Man has eaten the ber!" ---------- */
+#banner { left: 50%; top: 22%; transform: translate(-50%, -50%) scale(0); text-align: center; width: max-content; max-width: 96vw; opacity: 0; }
+#banner.show { animation: banner 2.7s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+#banner .l1 { font: clamp(22px, 4.2vw, 46px) var(--display); color: #fff; -webkit-text-stroke: 2px var(--brown-d); text-shadow: 0 4px 0 var(--brown-d), 0 8px 16px rgba(0, 0, 0, 0.35); }
+#banner .l1 span { color: #9bd54a; }
+#banner .ur { display: inline-block; margin-top: 6px; padding: 0 18px; border-radius: 999px; background: rgba(62, 31, 8, 0.72); font: 700 clamp(16px, 2.6vw, 26px) var(--urdu); color: var(--yellow); line-height: 2.1; }
+#bannerSub { font: clamp(22px, 3.4vw, 36px) var(--display); -webkit-text-stroke: 1.5px var(--brown-d); text-shadow: 0 3px 0 var(--brown-d); }
+@keyframes banner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(2deg); } 20% { transform: translate(-50%, -50%) scale(1) rotate(0); } 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -80%) scale(0.9); } }
+
+/* ---------- guard speech bubble ---------- */
+#bubble { left: 0; top: 0; padding: 8px 14px 5px; border-radius: 16px; background: #fff; color: var(--red); font: 20px var(--display); letter-spacing: 0.5px; border: 3px solid var(--brown-d); box-shadow: 0 4px 0 var(--brown-d); white-space: nowrap; opacity: 0; transition: opacity 0.2s; margin-top: -14px; }
+#bubble::after { content: ""; position: absolute; left: 50%; bottom: -13px; margin-left: -9px; border: 9px solid transparent; border-top: 11px solid var(--brown-d); border-bottom: 0; }
+#bubble.show { opacity: 1; }
+body[data-mode="menu"] #bubble, body[data-mode="pause"] #bubble { display: none; }
+
+/* ---------- cards: pause / game over ---------- */
+.card { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 28px; border-radius: 26px; background: rgba(62, 31, 8, 0.86); border: 3px solid rgba(255, 228, 160, 0.6); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); text-align: center; }
+.card h2 { margin: 0; font: 46px var(--display); color: var(--yellow); }
+.card p { margin: 0; font: 600 16px var(--ui); opacity: 0.9; }
+#pause { justify-content: center; background: rgba(30, 15, 5, 0.45); }
+#over { justify-content: space-between; padding: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(62, 31, 8, 0.55), transparent 30%, transparent 55%, rgba(62, 31, 8, 0.6)); }
+.over-top { text-align: center; animation: logoIn 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.over-top h1 { margin: 0; font: clamp(44px, 8vw, 84px) var(--display); color: var(--yellow); -webkit-text-stroke: 3px var(--brown-d); text-shadow: 0 6px 0 var(--brown-d); transform: rotate(-2deg); }
+.over-top .sub { font: 24px var(--display); color: #fff; letter-spacing: 4px; text-shadow: 0 3px 0 var(--brown-d); }
+.over-top p { margin: 4px 0 0; font: 700 16px var(--ui); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7); }
+.over-card { width: min(460px, 100%); }
+#newBest { font: 26px var(--display); color: var(--yellow); animation: pulse 0.8s ease-in-out infinite; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+.grid div { display: flex; flex-direction: column; padding: 8px 4px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); }
+.grid small { font: 700 13px var(--ui); opacity: 0.8; text-transform: uppercase; letter-spacing: 1px; }
+.grid b { font: 24px var(--display); color: #fff; }
+@media (max-width: 520px) {
+  .grid { grid-template-columns: repeat(2, 1fr); } .controls { display: none; } .legend { font-size: 12px; }
+  #startBanner .l1 span, #banner .l1 span { display: block; }
+  #powers .pw .bar { width: 60px; } .pw { font-size: 12px; }
+  #bubble { font-size: 16px; }
+}
+@media (max-height: 560px) { .legend, .controls { display: none; } .logo .word { font-size: 52px; } }
+
+/* landscape: title + menu on the left, Poop Man & the Chowkidar on the right */
+@media (min-aspect-ratio: 23/20) {
+  #menu { align-items: flex-start; justify-content: center; gap: 4vh; padding-left: max(4vw, 24px); background: linear-gradient(to right, rgba(62, 31, 8, 0.78) 0%, rgba(62, 31, 8, 0.45) 38%, rgba(62, 31, 8, 0) 58%); }
+  .logo { align-self: flex-start; margin-left: 2vw; }
+  .menu-bottom { align-items: flex-start; width: min(46vw, 560px); }
+  .controls, .legend, .toggles { justify-content: flex-start; }
+}
+
+/* ---------- "Munawwar on the chase!" (start of every run) ---------- */
+#startBanner { left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; width: max-content; max-width: 96vw; opacity: 0; }
+#startBanner.show { animation: banner 2.6s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+#startBanner .l1 { font: clamp(30px, 5.6vw, 64px) var(--display); color: var(--yellow); -webkit-text-stroke: 2.5px var(--brown-d); text-shadow: 0 5px 0 var(--brown-d), 0 10px 18px rgba(0, 0, 0, 0.35); }
+#startBanner .l1 span { color: #fff; }
+#startBanner .ur { display: inline-block; margin-top: 6px; padding: 0 18px; border-radius: 999px; background: rgba(62, 31, 8, 0.72); font: 700 clamp(16px, 2.6vw, 26px) var(--urdu); color: #fff; line-height: 2.1; }
+
+/* short screens (phones held sideways): compact title, menu and game-over */
+@media (max-height: 500px) {
+  #menu { gap: 2vh; padding-top: 8px; padding-bottom: 8px; }
+  .logo { margin-top: 0; }
+  .logo .word { font-size: 44px; -webkit-text-stroke-width: 6px; }
+  .logo .w2 { font-size: 36px; }
+  .logo .ur, .logo .drip { display: none; }
+  .menu-bottom { gap: 6px; }
+  .tag { font-size: 14px; }
+  .big { font-size: 22px; padding: 10px 30px 6px; box-shadow: 0 5px 0 var(--brown-d); }
+  .stats { font-size: 13px; } .stats b { font-size: 15px; }
+  .toggles button { font-size: 12px; padding: 3px 9px 1px; }
+  #over { padding-top: 6px; padding-bottom: 8px; }
+  .over-top h1 { font-size: 40px; } .over-top .sub { font-size: 16px; } .over-top p { display: none; }
+  .card { padding: 10px 16px; gap: 6px; border-radius: 18px; }
+  .grid b { font-size: 18px; } .grid small { font-size: 11px; }
+  #newBest { font-size: 18px; }
+  #banner { top: 26%; } #startBanner { top: 32%; }
+}

@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><body><pre id="o">working</pre>
+<script src="../js/audio-data.js"></script>
+<script>
+async function run(){
+  const b64 = PM_AUDIO.song.split(',')[1];
+  const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  const ctx = new OfflineAudioContext(1, 48000, 48000);
+  const buf = await ctx.decodeAudioData(u8.buffer);
+  const d = buf.getChannelData(0), sr = buf.sampleRate;
+  const hop = Math.round(sr*0.005); const rms=[];
+  for (let i=0;i+hop<=d.length;i+=hop){let s=0;for(let j=0;j<hop;j++)s+=d[i+j]*d[i+j];rms.push(Math.sqrt(s/hop));}
+  let mx=0; for(const v of rms) mx=Math.max(mx,v);
+  // onset = local rise: rms[i] - min(rms[i-6..i-1]) large
+  const on=[];
+  for (let i=8;i<rms.length;i++){ let mn=1e9; for(let k=i-8;k<i;k++) mn=Math.min(mn,rms[k]); const rise=(rms[i]-mn)/mx;
+    if (rise>0.12 && (on.length===0 || i*0.005-on[on.length-1][0]>0.12)) { // find local peak in next 60ms
+      let pk=i; for(let k=i;k<Math.min(rms.length,i+12);k++) if(rms[k]>rms[pk]) pk=k;
+      on.push([+(i*0.005).toFixed(3), +(rms[pk]/mx).toFixed(2)]); } }
+  // grid fit
+  let best=null;
+  for (let p=0.225;p<=0.275;p+=0.0005) for (let o=0;o<p;o+=0.002){ let err=0; for(const [t,a] of on){ const r=((t-o)%p+p)%p; const dd=Math.min(r,p-r); err+=a*Math.min(dd,0.06)**2; }
+    if(!best||err<best.err) best={p,o,err}; }
+  const res = on.map(([t,a])=>{const r=((t-best.o)%best.p+best.p)%best.p; return +(Math.min(r,best.p-r)*1000).toFixed(0);});
+  // silence region
+  let first=-1,last=-1; for(let i=0;i<rms.length;i++){ if(rms[i]/mx>0.05){ if(first<0)first=i; last=i; } }
+  
+  const pitches = on.map(([t,a])=>{ const st=Math.round((t+0.03)*sr), N=Math.round(0.09*sr); let bestLag=0,bestV=0;
+    for(let lag=Math.round(sr/600);lag<=Math.round(sr/75);lag++){ let s=0,e1=0,e2=0; for(let i=0;i<N;i++){const x=d[st+i],y=d[st+i+lag]; s+=x*y; e1+=x*x; e2+=y*y;} const v=s/Math.sqrt(e1*e2+1e-12); if(v>bestV){bestV=v;bestLag=lag;} }
+    const f=sr/bestLag; const midi=69+12*Math.log2(f/440); const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    return [t, f.toFixed(0)+'Hz', names[Math.round(midi)%12]+Math.floor(Math.round(midi)/12-1), +(midi).toFixed(2), +bestV.toFixed(2)]; });
+  document.getElementById('o').textContent = JSON.stringify({pitches, onsets:on, grid:{eighth:best.p.toFixed(4), bpm:(30/best.p).toFixed(2), offset:best.o.toFixed(3)}, residual_ms:res, firstSound:first*0.005, lastSound:last*0.005});
+}
+run().catch(e=>document.getElementById('o').textContent='ERR '+e.stack);
+</script></body></html>

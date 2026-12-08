@@ -1,0 +1,5 @@
+# local editor / assistant config
+.claude/
+# OS junk
+Thumbs.db
+.DS_Store
