@@ -40,6 +40,9 @@ Collect poop and rare toilet-paper rolls, eat bers for power-ups, spend it all o
   * **Dulha Poop Man** (1,500 💩): sherwani, turban, sehra, marigold garland, curly golden khussas
   * **Poop-Venger** (10,000 💩 + 100 🧻): red-and-gunmetal armour, glowing seams, a poop reactor in the chest
     and rocket boots that fire during Fart Flight and Toot Jumps
+* **📸 Real face** (menu button, free): Poop Man gets a Minecraft-style block head with the real Poop Man's face
+  (used with his permission) on the front and blocky pixel hair. Works with every suit. The face image is
+  `assets/faces/real-face.png`.
 * **Bers (power-ups).** "The Poop Man has eaten the ber!"
   * 💨 **Fart Flight**: fly over everything on a jet of farts, collecting sky poop
   * 🧲 **Stink Magnet**: poop flies to you (so do the flies)
@@ -69,5 +72,6 @@ into `js/audio-data.js` so the game also works straight from disk).
 | `js/game.js` | game loop, controls, physics, chase, power-ups, poop bank, wardrobe, camera, HUD |
 | `tools/model-test.html` | character viewer: `?pose=run&suit=venger&view=back&bg=studio` etc. |
 | `index.html`, `css/arcade.css` | the Poop Arcade homepage |
+| `tools/poster.html` | the 1080×1350 update poster (render with headless Chrome, see the comment at its top) |
 | `tools/devserver.py` | local no-cache server (also saves homepage thumbnails from the game canvas) |
 | `js/audio.js` | music, voice lines, synthesized sound effects |

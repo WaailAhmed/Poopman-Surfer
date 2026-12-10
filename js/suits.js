@@ -495,6 +495,7 @@
       for (const k in rig.outfits) for (const m of rig.outfits[k]) m.visible = k === id;
       if (rig.hairPivot) rig.hairPivot.visible = id !== 'mummy';
       if (id === 'dulha') { rig.skirtF = rig.dulhaSkirt[0]; rig.skirtB = rig.dulhaSkirt[1]; } else { rig.skirtF = rig.skirtB = null; }
+      if (rig.applyFace) rig.applyFace();
     };
     /** animate capes / streamers. wind 0..1 (running speed), lift (jump/fall) */
     rig.updateCloth = (t, wind, lift) => {

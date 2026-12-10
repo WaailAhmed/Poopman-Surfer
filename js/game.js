@@ -59,6 +59,8 @@
       if (!this.owned.includes('classic')) this.owned.push('classic');
       this.suit = this.owned.includes(localStorage.getItem('pm-suit')) ? localStorage.getItem('pm-suit') : 'classic';
       this.boy.setSuit(this.suit);
+      this.realFace = localStorage.getItem('pm-face') === 'real';
+      this.boy.setFace(this.realFace);
       this.sq = { s: 1, v: 0 }; this.landT = 0; this.flip = null; this.jumpStyle = 0; this.wardYaw = 0; this.wardIdx = 0;
       this.setTheme(localStorage.getItem('pm-theme') || 'school', true);
       this.setupInput();
@@ -681,6 +683,8 @@
     setupUI() {
       $('play').addEventListener('click', () => this.start());
       $('wardBtn').addEventListener('click', () => { A.unlock(); A.click(); this.openWardrobe(); });
+      $('faceBtn').addEventListener('click', () => { A.unlock(); A.click(); this.setRealFace(!this.realFace); });
+      this.renderFaceBtn();
       $('themeBtn').addEventListener('click', () => { A.unlock(); A.click(); this.setTheme(this.themeId === 'school' ? 'city' : 'school'); this.toMenu(); });
       $('wrBack').addEventListener('click', () => { A.click(); this.closeWardrobe(); });
       $('wrPrev').addEventListener('click', () => this.wardStep(-1));
@@ -711,6 +715,18 @@
       }
     }
     // =========================================================== wardrobe
+    /** Real Face: his photo on the 3D head (any suit) */
+    setRealFace(on) {
+      this.realFace = on; localStorage.setItem('pm-face', on ? 'real' : 'cartoon');
+      this.boy.setFace(on); this.sq.s = 1.2; this.sq.v = 0;
+      if (on) A.powerUp();
+      this.renderFaceBtn();
+    }
+    renderFaceBtn() {
+      $('faceIcon').textContent = this.realFace ? '📸' : '😀';
+      $('faceName').textContent = this.realFace ? 'Real face' : 'Cartoon face';
+      $('faceBtn').classList.toggle('on', this.realFace); $('faceBtn').setAttribute('aria-pressed', String(this.realFace));
+    }
     wardSuit() { return PM.SUITS[this.wardIdx].id; }
     canAfford(S) { return this.wallet >= S.price && this.tpBank >= (S.tp || 0); }
     openWardrobe() {

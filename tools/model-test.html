@@ -8,14 +8,16 @@
 <script src="../js/suits.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
-const R = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true}); R.setSize(innerWidth, innerHeight); R.setPixelRatio(devicePixelRatio); R.shadowMap.enabled = true;
+const CUT = q.get('bg') === 'none'; // transparent cut-out renders (posters)
+const R = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true, alpha: CUT}); R.setSize(innerWidth, innerHeight); R.setPixelRatio(devicePixelRatio); R.shadowMap.enabled = true;
 document.body.appendChild(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3ff);
 scene.add(new THREE.HemisphereLight(0xdff1ff, 0x8a6a4a, 1.5));
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.2); sun.position.set(-3, 6, 4); sun.castShadow = true; scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(20,20), PM.toon(0xb8a27f)); ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+if (CUT) { scene.background = null; ground.visible = false; }
 const boy = PM.buildPoopMan(), guard = PM.buildGuard();
-const suit = q.get('suit') || 'classic'; boy.setSuit(suit);
+const suit = q.get('suit') || 'classic'; boy.setSuit(suit); if (q.get('face') === 'real') boy.setFace(true);
 const solo = q.get('solo');
 boy.root.rotation.y = Math.PI; guard.root.rotation.y = Math.PI;
 const pose = q.get('pose') || 'photo';
@@ -57,7 +59,7 @@ window.capture = async (name, w = 1400, h = 1050) => {
   const cw = innerWidth, ch = innerHeight, pr = R.getPixelRatio();
   R.setPixelRatio(1); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
   R.render(scene, cam);
-  const url = R.domElement.toDataURL('image/jpeg', 0.9);
+  const url = /\.png$/.test(name) ? R.domElement.toDataURL('image/png') : R.domElement.toDataURL('image/jpeg', 0.9);
   R.setPixelRatio(pr); R.setSize(cw, ch); cam.aspect = cw / ch; cam.updateProjectionMatrix();
   const blob = await (await fetch(url)).blob();
   return (await fetch('/__save?dir=renders&name=' + name, { method: 'POST', body: blob })).status;

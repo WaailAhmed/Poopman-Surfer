@@ -5,6 +5,7 @@
   const PM = window.PM, T = THREE, G = PM.G;
   const PI = Math.PI;
   const SPIN_Y = 0.95; // pivot for flips (roughly the body's centre)
+  const ROOT = document.currentScript ? new URL('..', document.currentScript.src).href : '';
 
   const JOINTS = ['pelvis', 'spine', 'neck', 'head', 'shL', 'elL', 'shR', 'elR', 'hipL', 'knL', 'anL', 'hipR', 'knR', 'anR'];
   PM.JOINTS = JOINTS;
@@ -101,7 +102,7 @@
   /** eyeballs + blinking upper lids + lower lids; pushes the lids into rig.lids */
   function addEyes(rig, H, S, R, o) {
     const mat = PM.charTex(irisTex(o.iris, o.ring));
-    const er = o.er * R;
+    const er = o.er * R, parts = [];
     for (const s of [1, -1]) {
       const c = S(s * o.ex, o.ey, o.ez, -o.inset);
       const eye = new T.Mesh(new T.SphereGeometry(er, 24, 16), mat);
@@ -118,7 +119,9 @@
       const low = new T.Mesh(PM.paint(new T.SphereGeometry(er * 1.09, 20, 6, 0.15, PI - 0.3, PI - o.lowCover, o.lowCover), (x, y) => (y > -Math.cos(o.lowCover) * er * 1.09 - er * 0.08 ? o.lowEdge : o.skin)), PM.charMat);
       low.position.copy(c); low.rotation.set(-0.15, s * 0.1, 0);
       H.add(low);
+      parts.push(eye, lid, low);
     }
+    return parts;
   }
   function brow(bag, S, pts, side, rad, color, out = 0.03) {
     const p = pts.map(([x, y, z]) => S(side * x, y, z, out));
@@ -177,36 +180,42 @@
       [0, -0.74, 0.16, 0.1, 0.035],      // chin
       [0.8, 0.35, 0.15, 0.18, -0.03],    // temples
     ];
-    const feats = []; for (const f of FB) { feats.push(f); if (f[0]) feats.push([-f[0], f[1], f[2], f[3], f[4]]); }
-    const shapeOf = (features) => (v) => {
+    const mirror = (list) => { const out = []; for (const f of list) { out.push(f); if (f[0]) out.push([-f[0], f[1], f[2], f[3], f[4]]); } return out; };
+    const feats = mirror(FB);
+    // features: mirrored bump list (or null); lower: lower-face length; bridge: [top, bottom] of the nose bridge
+    const shapeOf = (features, lower = -0.1, bridge = [0.26, -0.27]) => (v) => {
       let r = 1;
       const front = PM.smooth((v.z - 0.1) / 0.4);
       if (features && front > 0) {
-        for (const [x, y, sx, sy, a] of feats) { const dx = (v.x - x) / sx, dy = (v.y - y) / sy; r += a * front * Math.exp(-0.5 * (dx * dx + dy * dy)); }
-        r += front * Math.exp(-0.5 * (v.x / 0.06) ** 2) * PM.smooth((0.26 - v.y) / 0.44) * PM.smooth((v.y + 0.27) / 0.05) * 0.13; // nose bridge
+        for (const [x, y, sx, sy, a] of features) { const dx = (v.x - x) / sx, dy = (v.y - y) / sy; r += a * front * Math.exp(-0.5 * (dx * dx + dy * dy)); }
+        r += front * Math.exp(-0.5 * (v.x / 0.06) ** 2) * PM.smooth((bridge[0] - v.y) / 0.44) * PM.smooth((v.y - bridge[1]) / 0.05) * 0.13; // nose bridge
       }
       let x = v.x * r * 0.8, y = v.y * r * 1.12, z = v.z * r * 0.98;
       const k = PM.smooth((0.1 - v.y) / 1.1);
       x *= 1 - 0.29 * k - 0.08 * k * k; z *= 1 - 0.08 * k;
       if (v.z > 0) z += 0.07 * k * v.z; else z *= 1 - 0.25 * k;
-      if (v.y < 0) y *= 1 - 0.1 * Math.min(1, -v.y);
+      if (v.y < 0) y *= 1 + lower * Math.min(1, -v.y);
       if (v.z < 0 && v.y > -0.35) z *= 1.03;
       v.set(x, y, z);
     };
-    const shape = shapeOf(true);
+    const shape = shapeOf(feats);
     const S = (x, y, z, out = 0) => { const n = V(x, y, z).normalize(), v = n.clone(); shape(v); return v.addScaledVector(n, out).multiplyScalar(R).add(C); };
     rig.face = { S, R, C };
-    const faceTex = PM.tex(PM.canvas(1024, 1024, (g, w, h) => {
-      const F = PM.facePainter(g, w, h);
+    // skin, jaw shade and hairline (shared by the cartoon face and the real face)
+    const skinBase = (g, w, h, F) => {
       g.fillStyle = PM.hex(SK); g.fillRect(0, 0, w, h);
-      // warmth and shade
-      for (const s of [1, -1]) F.blob(s * 0.47, -0.2, 0.22, 'rgba(212,118,98,0.18)', 'rgba(212,118,98,0)');
-      F.blob(0, -0.19, 0.1, 'rgba(205,112,96,0.22)', 'rgba(205,112,96,0)');
       const j0 = F.P(0, -0.62)[1], j1 = F.P(0, -0.98)[1], jg = g.createLinearGradient(0, j0, 0, j1);
       jg.addColorStop(0, 'rgba(150,92,62,0)'); jg.addColorStop(1, 'rgba(150,92,62,0.38)'); g.fillStyle = jg; g.fillRect(0, j0, w, j1 - j0 + 40);
       // hairline + sideburns, so the hair blends into the skin
       const h0 = F.P(0, 0.56)[1], h1 = F.P(0, 0.7)[1], hg = g.createLinearGradient(0, h0, 0, h1);
       hg.addColorStop(0, 'rgba(30,20,15,0)'); hg.addColorStop(1, 'rgba(30,20,15,0.9)'); g.fillStyle = hg; g.fillRect(0, h1 - 400, w, h0 - h1 + 400);
+    };
+    const faceTex = PM.tex(PM.canvas(1024, 1024, (g, w, h) => {
+      const F = PM.facePainter(g, w, h);
+      skinBase(g, w, h, F);
+      // warmth
+      for (const s of [1, -1]) F.blob(s * 0.47, -0.2, 0.22, 'rgba(212,118,98,0.18)', 'rgba(212,118,98,0)');
+      F.blob(0, -0.19, 0.1, 'rgba(205,112,96,0.22)', 'rgba(205,112,96,0)');
       // eyebrows: medium, gently arched, painted hair by hair
       for (const s of [1, -1]) {
         const top = [[0.09, 0.255], [0.19, 0.292], [0.32, 0.315], [0.44, 0.305], [0.55, 0.262]], bot = [[0.55, 0.248], [0.44, 0.276], [0.32, 0.276], [0.19, 0.252], [0.09, 0.208]];
@@ -236,18 +245,105 @@
     }), { wrap: false });
     const headGeo = PM.sculptHead(140, 110, shape); headGeo.scale(R, R, R); headGeo.translate(C.x, C.y, C.z);
     // outline shell without the nose/lips, so no stray lines across the face
-    const olGeo = PM.sculptHead(56, 42, shapeOf(false)); olGeo.scale(R, R, R); olGeo.translate(C.x, C.y, C.z);
+    const olGeo = PM.sculptHead(56, 42, shapeOf(null)); olGeo.scale(R, R, R); olGeo.translate(C.x, C.y, C.z);
     const head = new T.Mesh(headGeo, PM.charTex(faceTex)); head.castShadow = true;
     head.add(new T.Mesh(olGeo, PM.outlineMat(0.013)));
     rig.j.head.add(head);
-    // ears
+
+    // ---- optional REAL FACE: a Minecraft-style box head with his photo on the front
+    // (assets/faces/real-face.png: his face only, straightened, colour-matched, soft-edged)
+    // and blocky pixel hair, plus a slightly bigger "hair layer" box over it for a 3D fringe.
+    const BW = 0.32, BH = 0.37, BD = 0.31, BC = V(0, 0.212, 0.0), PXB = 32; // box size, centre, hair block size (px)
+    const HAIR = ['#21140d', '#2a1a11', '#311f14', '#3a2619', '#1a100a'];
+    const SKD = PM.hex(SK_D);
+    const blockRnd = (face, c, r) => { const x = Math.sin((c + 1) * 12.9898 + (r + 1) * 78.233 + face * 37.719) * 43758.5453; return x - Math.floor(x); };
+    // how many hair blocks hang from the top of a face, per block column
+    const FRINGE = [3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3]; // parted on his right, swept over to his left
+    const hairRows = {
+      front: (c) => FRINGE[Math.min(FRINGE.length - 1, c)],
+      side: (c, n, backAtLeft) => { const t = backAtLeft ? 1 - c / (n - 1) : c / (n - 1); return Math.round(4 + t * 7); }, // longer towards the back
+      back: () => 14,
+    };
+    const paintHair = (g, w, h, face, rowsOf, alphaOnly) => {
+      const cols = Math.ceil(w / PXB);
+      for (let c = 0; c < cols; c++) {
+        const rows = rowsOf(c, cols);
+        for (let r = 0; r < rows; r++) {
+          g.fillStyle = HAIR[Math.floor(blockRnd(face, c, r) * HAIR.length)];
+          g.fillRect(c * PXB, r * PXB, PXB, PXB);
+        }
+        if (!alphaOnly && rows > 0) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(c * PXB, rows * PXB, PXB, 6); } // a little shadow under the hair
+      }
+    };
+    const boxCanvas = (w, h, draw) => PM.canvas(w, h, draw);
+    const FW_ = 512, FH_ = Math.round(512 * BH / BW), SW_ = Math.round(512 * BD / BW), TH_ = SW_;
+    const frontCanvas = boxCanvas(FW_, FH_, (g, w, h) => {
+      g.fillStyle = PM.hex(SK); g.fillRect(0, 0, w, h);
+      const jg = g.createLinearGradient(0, h * 0.75, 0, h); jg.addColorStop(0, 'rgba(150,92,62,0)'); jg.addColorStop(1, 'rgba(150,92,62,0.3)'); g.fillStyle = jg; g.fillRect(0, h * 0.75, w, h * 0.25);
+    });
+    const sideCanvas = (face, backAtLeft) => boxCanvas(SW_, FH_, (g, w, h) => {
+      g.fillStyle = PM.hex(SK); g.fillRect(0, 0, w, h);
+      const ec = backAtLeft ? w * 0.55 : w * 0.45; // ear, a little behind the middle
+      g.fillStyle = SKD; g.fillRect(ec - PXB, h * 0.42, PXB * 2, PXB * 3); g.fillStyle = 'rgba(90,50,35,0.35)'; g.fillRect(ec - PXB / 2, h * 0.42 + PXB * 0.75, PXB, PXB * 1.5);
+      paintHair(g, w, h, face, (c, n) => hairRows.side(c, n, backAtLeft));
+    });
+    const backCanvas = boxCanvas(FW_, FH_, (g, w, h) => { g.fillStyle = PM.hex(SK); g.fillRect(0, 0, w, h); paintHair(g, w, h, 4, hairRows.back); });
+    const topCanvas = boxCanvas(FW_, TH_, (g, w, h) => paintHair(g, w, h, 5, () => 99));
+    const bottomCanvas = boxCanvas(FW_, TH_, (g, w, h) => { g.fillStyle = SKD; g.fillRect(0, 0, w, h); });
+    // hair layer: the same hair, transparent everywhere else
+    const layer = (w, h, face, rowsOf) => boxCanvas(w, h, (g) => paintHair(g, w, h, face, rowsOf, true));
+    const ramp = new T.DataTexture(new Uint8Array([165, 210, 242, 255]), 4, 1, T.RedFormat); ramp.magFilter = ramp.minFilter = T.LinearFilter; ramp.needsUpdate = true;
+    const boxMat = (cv, o = {}) => PM.addRim(new T.MeshToonMaterial(Object.assign({ map: PM.tex(cv, { wrap: false }), gradientMap: ramp }, o)), 0.15);
+    // BoxGeometry face order: +x (his left), -x, +y, -y, +z (front), -z
+    const frontTex = PM.tex(frontCanvas, { wrap: false });
+    const boxHead = new T.Group(); boxHead.position.copy(BC); boxHead.scale.setScalar(1.08); boxHead.visible = false; // a bit big, Minecraft style
+    const box = new T.Mesh(new T.BoxGeometry(BW, BH, BD), [
+      boxMat(sideCanvas(0, false)), boxMat(sideCanvas(1, true)), boxMat(topCanvas), boxMat(bottomCanvas),
+      PM.addRim(new T.MeshToonMaterial({ map: frontTex, gradientMap: ramp }), 0.15), boxMat(backCanvas),
+    ]);
+    box.castShadow = true; boxHead.add(box);
+    const k = 1.07, cutout = { alphaTest: 0.5, transparent: false };
+    const hairBox = new T.Mesh(new T.BoxGeometry(BW * k, BH * k, BD * k), [
+      boxMat(layer(SW_, FH_, 0, (c, n) => hairRows.side(c, n, false)), cutout), boxMat(layer(SW_, FH_, 1, (c, n) => hairRows.side(c, n, true)), cutout),
+      boxMat(layer(FW_, TH_, 5, () => 99), cutout), boxMat(layer(FW_, TH_, 6, () => 0), cutout),
+      boxMat(layer(FW_, FH_, 2, hairRows.front), cutout), boxMat(layer(FW_, FH_, 4, hairRows.back), cutout),
+    ]);
+    hairBox.position.y = BH * (k - 1) * 0.5; hairBox.castShadow = true; boxHead.add(hairBox);
+    const ol = 0.026; // outline: a dark box seen from inside
+    boxHead.add(new T.Mesh(new T.BoxGeometry(BW + ol, BH + ol, BD + ol), new T.MeshBasicMaterial({ color: 0x1d120b, side: T.BackSide })));
+    rig.j.head.add(boxHead); rig.boxHead = boxHead;
+    // the photo goes on the front: face fills most of the width, chin at the bottom edge, room above for the fringe
+    const PH = { w: 512, h: 720, chinY: 679.4 }, PS = 0.86;
+    const paintPhoto = (img) => {
+      const g = frontCanvas.getContext('2d'), w = PH.w * PS, h = PH.h * PS;
+      g.drawImage(img, (FW_ - w) / 2, FH_ - 6 - PH.chinY * PS, w, h);
+      paintHair(g, FW_, FH_, 2, hairRows.front);
+      frontTex.needsUpdate = true;
+    };
+    let photo = null;
+    rig.realFace = false;
+    rig.applyFace = () => { // the mummy wrap covers the head, so it keeps the cartoon one underneath
+      const real = rig.realFace && rig.suit !== 'mummy';
+      head.visible = !real; boxHead.visible = real;
+      for (const e of rig.eyeParts || []) e.visible = !real;
+      if (rig.ears) rig.ears.visible = !real;
+      if (rig.hairPivot) rig.hairPivot.visible = !real && rig.suit !== 'mummy';
+    };
+    rig.setFace = (real) => {
+      rig.realFace = !!real;
+      if (real && !photo) { photo = new Image(); photo.onload = () => paintPhoto(photo); photo.src = ROOT + 'assets/faces/real-face.png'; }
+      rig.applyFace();
+    };
+    // ears (own mesh, so the box head can hide them)
+    const earBag = new PM.Bag();
     for (const s of [1, -1]) {
       const e = S(s, 0.04, -0.06, 0.0);
-      B.head.add(G.sphere(1, 16, 12), SK, { pos: [e.x - s * 0.008, e.y, e.z], scale: [0.019, 0.056, 0.038], rot: [0.1, s * -0.35, s * -0.06] });
-      B.head.add(G.sphere(1, 12, 8), SK_D, { pos: [e.x + s * 0.002, e.y + 0.006, e.z + 0.006], scale: [0.009, 0.036, 0.022], rot: [0.1, s * -0.35, s * -0.06], outline: false });
+      earBag.add(G.sphere(1, 16, 12), SK, { pos: [e.x - s * 0.008, e.y, e.z], scale: [0.019, 0.056, 0.038], rot: [0.1, s * -0.35, s * -0.06] });
+      earBag.add(G.sphere(1, 12, 8), SK_D, { pos: [e.x + s * 0.002, e.y + 0.006, e.z + 0.006], scale: [0.009, 0.036, 0.022], rot: [0.1, s * -0.35, s * -0.06], outline: false });
     }
+    rig.ears = earBag.build(0.013, true, PM.charMat); rig.j.head.add(rig.ears);
     // eyes: dark brown, almond, a little sleepy
-    addEyes(rig, rig.j.head, S, R, { ex: 0.33, ey: 0.05, ez: 0.94, er: 0.14, inset: 0.065, iris: '#2e1d12', ring: '#6b4730', lid: 0.3, lidCover: 1.15, lowCover: 0.5,
+    rig.eyeParts = addEyes(rig, rig.j.head, S, R, { ex: 0.33, ey: 0.05, ez: 0.94, er: 0.14, inset: 0.065, iris: '#2e1d12', ring: '#6b4730', lid: 0.3, lidCover: 1.15, lowCover: 0.5,
       skin: SK, lash: 0x16100c, crease: SK_D, lowEdge: 0xb98063, look: -0.04 });
 
     // ---- hair: straight and thick, parted on his right, a heavy fringe swept across to his left
