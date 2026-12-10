@@ -279,3 +279,86 @@
   PM.charMat = PM.addRim(new T.MeshToonMaterial({ vertexColors: true, gradientMap: gc }));
   PM.charTex = (map, opts = {}) => PM.addRim(new T.MeshToonMaterial(Object.assign({ map, gradientMap: gc }, opts)));
 })();
+
+/* ---------- v3 helpers: detailed head grid, face painting, hair ribbons ---------- */
+(function () {
+  'use strict';
+  const PM = window.PM, T = THREE, PI = Math.PI;
+  // grid parameter -> angle warps: lots of vertices (and texels) on the face, few at the back
+  const WU = (x) => 0.3 * x + 0.7 * x * x * x;   // x in [-1,1] -> theta / PI   (0 = front)
+  const WV = (x) => 0.42 * x + 0.58 * x * x * x; // x in [-1,1] -> (polar - PI/2) / (PI/2)
+  const inv = (f, y) => { let x = y; for (let i = 0; i < 12; i++) { const d = (f(x + 1e-4) - f(x - 1e-4)) / 2e-4; x -= (f(x) - y) / d; x = Math.max(-1, Math.min(1, x)); } return x; };
+  /** direction -> texture uv of PM.sculptHead geometry */
+  PM.headUV = (d) => {
+    const th = Math.atan2(d.x, d.z), polar = Math.acos(Math.max(-1, Math.min(1, d.y)));
+    return [(inv(WU, th / PI) + 1) / 2, 1 - (inv(WV, polar / (PI / 2) - 1) + 1) / 2];
+  };
+  /** a sphere-topology head whose vertices are moved by shape(dir); dense at the front, uv = grid (seam at the back) */
+  PM.sculptHead = (cols, rows, shape) => {
+    const pos = [], uv = [], idx = [], dirs = [], v = new T.Vector3();
+    for (let r = 0; r <= rows; r++) {
+      const polar = (WV((r / rows) * 2 - 1) + 1) * PI / 2;
+      for (let c = 0; c <= cols; c++) {
+        const th = PI * WU((c / cols) * 2 - 1);
+        const d = new T.Vector3(Math.sin(polar) * Math.sin(th), Math.cos(polar), Math.sin(polar) * Math.cos(th));
+        dirs.push(d); v.copy(d); shape(v);
+        pos.push(v.x, v.y, v.z); uv.push(c / cols, 1 - r / rows);
+      }
+    }
+    const W = cols + 1;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const a = r * W + c + 1, b = r * W + c, cc = (r + 1) * W + c, d = (r + 1) * W + c + 1;
+      if (r !== 0) idx.push(a, b, d);
+      if (r !== rows - 1) idx.push(b, cc, d);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // weld the back seam and the poles
+    const n = g.attributes.normal, t = new T.Vector3();
+    for (let r = 0; r <= rows; r++) { const a = r * W, b = r * W + cols; t.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, t.x, t.y, t.z); n.setXYZ(b, t.x, t.y, t.z); }
+    for (const r of [0, rows]) { t.set(0, 0, 0); for (let c = 0; c <= cols; c++) { const i = r * W + c; t.x += n.getX(i); t.y += n.getY(i); t.z += n.getZ(i); } t.normalize(); for (let c = 0; c <= cols; c++) n.setXYZ(r * W + c, t.x, t.y, t.z); }
+    g.userData.dirs = dirs;
+    return g;
+  };
+  /** canvas painter in "face plane" coordinates (x right = his left, y up, both in head radii) for a sculptHead texture */
+  PM.facePainter = (g, W, H) => {
+    const P = (fx, fy) => { const z = Math.sqrt(Math.max(1e-4, 1 - fx * fx - fy * fy)); const [u, v] = PM.headUV(new T.Vector3(fx, fy, z).normalize()); return [u * W, (1 - v) * H]; };
+    const path = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? g.lineTo(a, b) : g.moveTo(a, b); }); };
+    const scale = (() => { const a = P(0, 0), b = P(0.01, 0); return (b[0] - a[0]) / 0.01; })(); // px per head radius at the face centre
+    return { P, path, scale,
+      blob(fx, fy, r, inner, outer) { const [x, y] = P(fx, fy), gr = g.createRadialGradient(x, y, 0, x, y, r * scale); gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * scale, 0, PI * 2); g.fill(); },
+      stroke(pts, w, col) { path(pts); g.strokeStyle = col; g.lineWidth = w * scale; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); },
+      fill(pts, col) { path(pts); g.closePath(); g.fillStyle = col; g.fill(); },
+    };
+  };
+  /** flat hair ribbon lying on a surface: pts + surface normals, width/thickness along t; vertex colour by col(t) */
+  PM.ribbon = (pts, nrms, wFn, hFn, col, o = {}) => {
+    const S = o.seg || 14, R = o.radial || 8;
+    const curve = new T.CatmullRomCurve3(pts), ncurve = new T.CatmullRomCurve3(nrms);
+    const pos = [], nor = [], colr = [], idx = [], c = new T.Color();
+    const P = new T.Vector3(), Tg = new T.Vector3(), N = new T.Vector3(), B = new T.Vector3(), Q = new T.Vector3(), M = new T.Vector3();
+    for (let i = 0; i <= S; i++) {
+      const t = i / S;
+      curve.getPointAt(t, P); curve.getTangentAt(t, Tg); ncurve.getPoint(t, N); N.normalize();
+      B.crossVectors(Tg, N).normalize(); N.crossVectors(B, Tg).normalize();
+      const w = wFn(t), h = hFn(t);
+      c.set(col(t));
+      for (let j = 0; j <= R; j++) {
+        const a = (j / R) * PI * 2, cs = Math.cos(a), sn = Math.sin(a);
+        Q.copy(P).addScaledVector(B, cs * w).addScaledVector(N, sn * h + h * 0.6);
+        M.set(0, 0, 0).addScaledVector(B, cs * h).addScaledVector(N, sn * w).normalize();
+        pos.push(Q.x, Q.y, Q.z); nor.push(M.x, M.y, M.z); colr.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < S; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(colr, 3));
+    g.setIndex(idx);
+    return g;
+  };
+})();

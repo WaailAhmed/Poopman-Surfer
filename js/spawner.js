@@ -24,10 +24,12 @@
       };
       this.poopSet = makeSet(PM.poopGeo, PM.poopMat, POOP_MAX, 'poop');
       this.poops = this.poopSet.mesh;
+      this.tpSet = makeSet(PM.tpGeo, PM.tpMat, 60, 'tp');
+      this.tpChance = 0.5; this._li = 0; this._lt = -1;
       this.setTheme('city');
       this.bers = [];
       this.berPool = {};
-      this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._e = new T.Euler(); this._v = new T.Vector3(); this._s = new T.Vector3(1.15, 1.15, 1.15);
+      this._m = new T.Matrix4(); this._q = new T.Quaternion(); this._e = new T.Euler(); this._v = new T.Vector3(); this._s = new T.Vector3(1.15, 1.15, 1.15); this._v2 = new T.Vector3(); this._tpS = new T.Vector3(1.45, 1.45, 1.45);
       this.time = 0;
     }
 
@@ -51,9 +53,11 @@
     reset(z) {
       for (const k in this.pools) for (const o of this.pools[k]) o.visible = false;
       this.obstacles = [];
-      const set = this.poopSet;
-      for (const i of set.active) { set.slots[i].on = false; set.free.push(i); }
-      set.active = []; set.mesh.count = 0;
+      for (const set of [this.poopSet, this.tpSet]) {
+        for (const i of set.active) { set.slots[i].on = false; set.free.push(i); }
+        set.active = []; set.mesh.count = 0;
+      }
+      this._lt = -1;
       for (const b of this.bers) b.mesh.visible = false;
       this.bers = [];
       this.recs = [];
@@ -61,8 +65,8 @@
       this.lastBerZ = z + 120; // first ber comes fairly early
       this.lastKind = '';
       this.sky = null;
-      // a welcome line of poop
-      this.poopLine(1, z - 18, 12, 0);
+      // a welcome line of poop (no toilet paper in it)
+      const tc = this.tpChance; this.tpChance = 0; this.poopLine(1, z - 18, 12, 0); this.tpChance = tc;
     }
 
     // ---------------------------------------------------------------- placing things
@@ -109,12 +113,18 @@
       Object.assign(set.slots[i], { on: true, x, y, z, ph: Math.random() * 6.28, mag: false });
       set.active.push(i);
     }
-    addPoop(x, y, z) { this._addItem(this.poopSet, x, y, z); }
-    poopLine(lane, z, n, y = 0, spacing = 2.5) { for (let i = 0; i < n; i++) this.addPoop(PM.laneX(lane), y + 1.0, z - i * spacing); }
+    /** a new line of poop: sometimes one of them (never the first or last) is a toilet-paper roll */
+    beginLine(n) { this._li = 0; this._lt = n >= 4 && Math.random() < this.tpChance ? PM.randi(1, n - 2) : -1; }
+    addPoop(x, y, z) {
+      if (this._li++ === this._lt) { this._lt = -1; this._addItem(this.tpSet, x, y, z); }
+      else this._addItem(this.poopSet, x, y, z);
+    }
+    poopLine(lane, z, n, y = 0, spacing = 2.5) { this.beginLine(n); for (let i = 0; i < n; i++) this.addPoop(PM.laneX(lane), y + 1.0, z - i * spacing); }
     poopArc(lane, zc) { // over a hurdle, following a jump
+      this.beginLine(7);
       for (let i = 0; i < 7; i++) { const u = i / 6; this.addPoop(PM.laneX(lane), 1.0 + 1.55 * Math.sin(Math.PI * u), zc + 5 - u * 10); }
     }
-    poopUnder(lane, zc) { for (let i = 0; i < 5; i++) this.addPoop(PM.laneX(lane), 0.6, zc + 4 - i * 2); }
+    poopUnder(lane, zc) { this.beginLine(5); for (let i = 0; i < 5; i++) this.addPoop(PM.laneX(lane), 0.6, zc + 4 - i * 2); }
     addBer(lane, z, y = 0, type) {
       type = type || PM.weighted({ fly: 3, magnet: 3, jump: 2.4, double: 2 });
       if (!this.berPool[type]) this.berPool[type] = [];
@@ -222,6 +232,7 @@
       this.addRamp(A, z0 - 4);
       this.addTrain(A, z0 - sA, nA);
       // poop trail up the ramp and along the roof
+      this.beginLine(9);
       for (let i = 0; i < 4; i++) { const s = 5 + i * 2.2, h = (C.ROOF * (s - 4)) / C.RAMP; this.addPoop(PM.laneX(A), h + 1.0, z0 - s); }
       for (let s = sA + 2; s < endA - 1; s += 2.5) this.addPoop(PM.laneX(A), C.ROOF + 1.0, z0 - s);
       this.maybeBer(A, z0 - sA - trainLen(nA) * 0.55, C.ROOF);
@@ -273,6 +284,7 @@
       if (!this.sky) return;
       const limit = pz - Math.min(130, speed * Math.max(0, remaining - 0.9));
       while (this.sky.cursor > limit) {
+        if (this.sky.n % 9 === 0) this.beginLine(9);
         this.addPoop(PM.laneX(this.sky.lane), C.FLY_H + 0.75, this.sky.cursor);
         this.sky.cursor -= 2.3; this.sky.n++;
         if (this.sky.n % 9 === 0 && Math.random() < 0.7) { this.sky.lane = PM.clamp(this.sky.lane + PM.pick([-1, 1]), 0, 2); this.sky.cursor -= 4; }
@@ -311,6 +323,7 @@
       }
       // poops
       this._updateSet(this.poopSet, dt, game);
+      this._updateSet(this.tpSet, dt, game);
       const t = this.time;
       // bers
       for (let k = this.bers.length - 1; k >= 0; k--) {
@@ -326,7 +339,7 @@
       }
     }
     _updateSet(set, dt, game) {
-      const p = game.player, pz = p.z, t = this.time, m = this._m, magnet = game.power.magnet > 0;
+      const p = game.player, pz = p.z, t = this.time, m = this._m, magnet = game.power.magnet > 0, tp = set.kind === 'tp';
       const tx = p.x, ty = p.y + 0.9, tz = pz;
       let n = 0;
       for (let k = set.active.length - 1; k >= 0; k--) {
@@ -340,13 +353,15 @@
         }
         if (Math.abs(s.z - pz) < 0.9 && Math.abs(s.x - p.x) < 0.95 && s.y > p.y - 0.4 && s.y < p.y + p.height + 0.5 && game.canCollect) {
           this._kill(set, k, i);
-          game.onPoop(s);
+          if (tp) game.onTP(s); else game.onPoop(s);
           continue;
         }
         if (s.z < pz - 170) continue; // too far to see: skip drawing
-        this._e.set(0, Math.sin(t * 3 + s.ph) * 0.6, Math.sin(t * 2 + s.ph) * 0.08); this._v.set(s.x, s.y - 0.42 + Math.sin(t * 4 + s.ph) * 0.07, s.z);
+        if (tp && s.z < pz - 2 && s.z > pz - 70 && Math.random() < dt * 4) game.stars.emit(this._v.set(s.x + PM.rand(-0.4, 0.4), s.y + PM.rand(-0.3, 0.4), s.z), this._v2.set(0, 0.8, 0), { life: 0.5, s0: 0.28, s1: 0.05, alpha: 1, color: 0xdff6ff, drag: 1 });
+        if (tp) { this._e.set(0.25, t * 2.6 + s.ph, 0); this._v.set(s.x, s.y - 0.05 + Math.sin(t * 4 + s.ph) * 0.1, s.z); }
+        else { this._e.set(0, Math.sin(t * 3 + s.ph) * 0.6, Math.sin(t * 2 + s.ph) * 0.08); this._v.set(s.x, s.y - 0.42 + Math.sin(t * 4 + s.ph) * 0.07, s.z); }
         this._q.setFromEuler(this._e);
-        m.compose(this._v, this._q, this._s);
+        m.compose(this._v, this._q, tp ? this._tpS : this._s);
         set.mesh.setMatrixAt(n++, m);
       }
       set.mesh.count = n;

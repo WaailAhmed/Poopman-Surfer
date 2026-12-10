@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>model test</title>
 <style>html,body{margin:0;height:100%;background:#9fd3ff;overflow:hidden}#i{position:fixed;top:4px;left:6px;font:12px monospace}</style></head>
-<body><div id="i">drag to rotate · ?view=front|back|side&amp;pose=photo|run|slide|fly|jump|toot|show&amp;suit=classic|super|mummy|dulha&amp;solo=boy|guard&amp;dist&amp;ty&amp;t=freeze</div>
+<body><div id="i">drag to rotate · ?view=front|back|side&amp;pose=photo|run|slide|fly|jump|toot|show&amp;suit=classic|super|mummy|dulha|venger&amp;solo=boy|guard&amp;dist&amp;ty&amp;t=freeze</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="../js/core.js"></script>
 <script src="../js/characters.js"></script>
@@ -43,8 +43,23 @@ function frame(now){ const dt = Math.min(0.05,(now-last)/1000); last = now; t +=
   else if (pose==='show'){ PM.poses.show(Pb,t,suit); PM.poses.guardStand(Pg); wind = 0.12; }
   PM.applyPose(boy, Pb, 30, dt); PM.applyPose(guard, Pg, 30, dt);
   PM.liveliness(boy, dt, 0); PM.liveliness(guard, dt, 0);
+  boy.thrust = pose === 'fly' || pose === 'toot' ? 1 : 0;
   boy.updateCloth(t, wind, lift);
   cam.position.set(Math.sin(yaw)*-dist, ty+0.25, Math.cos(yaw)*-dist); cam.lookAt(solo ? 0 : 0, ty, 0);
   R.render(scene, cam); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
+if (q.get('bg') === 'studio') { // a soft studio backdrop for review pictures
+  scene.background = PM.tex(PM.canvas(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2b4a6b'); gr.addColorStop(0.55, '#e9d3a8'); gr.addColorStop(1, '#c79b62'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), { wrap: false });
+  ground.material = PM.toon(0xd8b98a);
+}
+/** render at w x h and save to renders/<name> through the dev server (review pictures) */
+window.capture = async (name, w = 1400, h = 1050) => {
+  const cw = innerWidth, ch = innerHeight, pr = R.getPixelRatio();
+  R.setPixelRatio(1); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  R.render(scene, cam);
+  const url = R.domElement.toDataURL('image/jpeg', 0.9);
+  R.setPixelRatio(pr); R.setSize(cw, ch); cam.aspect = cw / ch; cam.updateProjectionMatrix();
+  const blob = await (await fetch(url)).blob();
+  return (await fetch('/__save?dir=renders&name=' + name, { method: 'POST', body: blob })).status;
+};
 </script></body></html>

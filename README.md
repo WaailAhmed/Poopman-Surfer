@@ -1,15 +1,18 @@
-# 💩 Poopman Surfer
+# 💩 Poop Arcade: Poopman Surfer
+
+The site's homepage is **Poop Arcade** (`index.html`): pick a game. Poopman Surfer (`surfer.html`) is playable;
+Poop Granny is locked (coming soon), and more games are on the way.
 
 A 3D endless-runner parody. Poop Man ate Chowkidar Munawwar's ber (jujube), and now he's running down the corridor
 of Govt. Poop High School (or, if you pick the City map, the railway tracks of a sunny Karachi-style neighbourhood).
-Collect poop, eat bers for power-ups, spend your poop on silly suits, and don't get caught!
+Collect poop and rare toilet-paper rolls, eat bers for power-ups, spend it all on silly suits, and don't get caught!
 
 ## Play
 
 **Play online: https://poopman-surfer.pages.dev** (works on phones too: swipe to play)
 
 * Offline: double-click `index.html` (needs internet the first time for the 3D engine and fonts).
-* Or serve it locally: `python -m http.server 8765` in this folder, then open http://localhost:8765
+* Or serve it locally: `python tools/devserver.py` in this folder (a no-cache server), then open http://localhost:8765
 
 ## Controls
 
@@ -28,11 +31,15 @@ Collect poop, eat bers for power-ups, spend your poop on silly suits, and don't 
   ramps, barriers and signs. Hit something head-on and Munawwar catches you. Bump into one from the side and you
   stumble; stumble again while he's close and you're caught.
 * **Poop bank.** Every poop you collect is saved to your poop bank (in your browser) when a run ends.
+* **Toilet paper 🧻** is the rare currency: about half of the poop lines hide one roll (never more than one).
+  Rolls are saved too.
 * **Wardrobe** (button above RUN): spend your poop on suits.
   * **Classic Poop Man**: the red polo (free)
   * **Super Poop** (250 💩): dirty torn cape with a big P, undies on the outside
   * **Toilet Paper Mummy** (750 💩): wrapped in 3-ply, flies included
   * **Dulha Poop Man** (1,500 💩): sherwani, turban, sehra, marigold garland, curly golden khussas
+  * **Poop-Venger** (10,000 💩 + 100 🧻): red-and-gunmetal armour, glowing seams, a poop reactor in the chest
+    and rocket boots that fire during Fart Flight and Toot Jumps
 * **Bers (power-ups).** "The Poop Man has eaten the ber!"
   * 💨 **Fart Flight**: fly over everything on a jet of farts, collecting sky poop
   * 🧲 **Stink Magnet**: poop flies to you (so do the flies)
@@ -60,5 +67,7 @@ into `js/audio-data.js` so the game also works straight from disk).
 | `js/school.js` | the School map: corridor, desk wagons, blackboard ramps, desk-benches, blackboard bars |
 | `js/spawner.js` | level generator (fair obstacle patterns) |
 | `js/game.js` | game loop, controls, physics, chase, power-ups, poop bank, wardrobe, camera, HUD |
-| `tools/model-test.html` | character viewer: `?pose=run&suit=super&view=back` etc. |
+| `tools/model-test.html` | character viewer: `?pose=run&suit=venger&view=back&bg=studio` etc. |
+| `index.html`, `css/arcade.css` | the Poop Arcade homepage |
+| `tools/devserver.py` | local no-cache server (also saves homepage thumbnails from the game canvas) |
 | `js/audio.js` | music, voice lines, synthesized sound effects |

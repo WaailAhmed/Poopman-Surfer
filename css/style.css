@@ -217,3 +217,14 @@ body[data-mode="menu"] #bubble, body[data-mode="pause"] #bubble { display: none;
   .wr-info { min-height: 60px; } #wrDesc { font-size: 13px; } .arrow { width: 44px; height: 44px; }
   .chip { font-size: 15px; padding: 6px 12px 3px; }
 }
+
+/* ---------- toilet-paper rolls (rare currency) ---------- */
+.pill.tp { color: #e6f6ff; border-color: #bfeaff; }
+.wr-banks { display: flex; gap: 6px; }
+#wrAct { white-space: nowrap; }
+@media (max-width: 520px) { #wrAct { font-size: 19px; padding-left: 18px; padding-right: 18px; } .wr-banks .pill { font-size: 20px; padding: 2px 10px 0 6px; } }
+
+/* back to the Poop Arcade homepage */
+#homeBtn { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; z-index: 2; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  background: rgba(62, 31, 8, 0.6); border: 2.5px solid rgba(255, 255, 255, 0.8); font: 22px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; text-decoration: none; }
+#homeBtn:hover { transform: scale(1.08); }

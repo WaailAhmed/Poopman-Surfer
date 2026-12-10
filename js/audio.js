@@ -346,6 +346,17 @@
       o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.05);
       this._env(g, t, 0.12, 0.002, 0.06); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + 0.08);
     }
+    /** toilet-paper roll: a papery "fwip" and a sparkly chime */
+    tp() {
+      if (!this.ok) return;
+      const c = this.ctx, t = c.currentTime;
+      const n = this._noise(t, 0.18, 'bandpass', 3200, 1.5, 0.22, 0.14);
+      n.f.frequency.setValueAtTime(5200, t); n.f.frequency.exponentialRampToValueAtTime(1600, t + 0.15);
+      [[1568, 0.05], [2093, 0.11], [2637, 0.17]].forEach(([f, d]) => {
+        const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+        this._env(g, t + d, 0.11, 0.004, 0.3); o.connect(g); g.connect(this.sfx); o.start(t + d); o.stop(t + d + 0.35);
+      });
+    }
     /** school bell (replaces the train horn in the corridor) */
     bell() {
       if (!this.ok) return;

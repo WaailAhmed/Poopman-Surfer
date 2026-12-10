@@ -281,6 +281,23 @@
   })();
   PM.poopMat = new T.MeshToonMaterial({ vertexColors: true, gradientMap: PM.grad, emissive: 0x2a1405 });
 
+  // ------------------------------------------------------------------ toilet-paper roll (rare currency)
+  PM.tpGeo = (() => {
+    const b = new PM.Bag(), W = 0xf7f6f2, W2 = 0xe4e1d8, CORE = 0x9c7a52;
+    b.add(new T.CylinderGeometry(0.3, 0.3, 0.42, 26, 1, true), W, { rot: [0, 0, PI / 2] });
+    for (const s of [1, -1]) {
+      b.add(new T.RingGeometry(0.1, 0.3, 26).rotateY(s * PI / 2), W2, { pos: [s * 0.21, 0, 0] });
+      b.add(new T.CylinderGeometry(0.1, 0.1, 0.43, 16, 1, true), CORE, { rot: [0, 0, PI / 2], outline: false });
+    }
+    for (const x of [-0.12, 0, 0.12]) b.add(G.torus(0.302, 0.006, 4, 26), 0xd9d5ca, { pos: [x, 0, 0], rot: [0, PI / 2, 0], outline: false });
+    // a sheet unrolling down the front, with perforation dots and a little poop print
+    b.add(G.box(0.38, 0.34, 0.012), W, { pos: [0, -0.18, 0.3], rot: [0.12, 0, 0] });
+    for (const y of [-0.08, -0.26]) b.add(G.box(0.36, 0.008, 0.004), 0xcfcbc0, { pos: [0, y, 0.312], rot: [0.12, 0, 0], outline: false });
+    b.add(G.sphere(0.035, 8, 6), 0x7a4518, { pos: [0, -0.18, 0.31], scale: [1, 0.8, 0.3], outline: false });
+    return PM.merge(b.parts.map((p) => p.g));
+  })();
+  PM.tpMat = new T.MeshToonMaterial({ vertexColors: true, gradientMap: PM.grad, emissive: 0x4a5560 });
+
   // ------------------------------------------------------------------ ber (jujube) power-up
   PM.POWERS = {
     fly: { name: 'Fart Flight', icon: '💨', color: '#7ccf3a', tint: 0x9bd54a, dur: 9 },

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#6b3b15">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Poopman Surfer">
+  <meta name="description" content="Poopman Surfer: run from Chowkidar Munawwar, collect poop and eat bers. A 3D endless-runner parody.">
+  <title>Poopman Surfer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💩</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Luckiest+Guy&family=Noto+Nastaliq+Urdu:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="loading">
+  <div id="stage"></div>
+
+  <!-- in-game HUD -->
+  <div id="hud">
+    <button id="pauseBtn" class="round" aria-label="Pause">❚❚</button>
+    <div class="scorebox">
+      <div id="score">000000</div>
+      <div class="row">
+        <div id="mult" class="pill mult">x2</div>
+        <div id="poopPill" class="pill"><span class="em">💩</span><b id="poops">0</b></div>
+        <div id="tpPill" class="pill tp"><span class="em">🧻</span><b id="tps">0</b></div>
+      </div>
+    </div>
+    <div id="powers"></div>
+    <div id="hint">
+      <span class="keys"><kbd>←</kbd><kbd>→</kbd> switch lanes</span>
+      <span class="keys"><kbd>↑</kbd> jump</span>
+      <span class="keys"><kbd>↓</kbd> poop-splash slide</span>
+      <span class="touch">👆 Swipe <b>⇦ ⇨</b> lanes · <b>⇧</b> jump · <b>⇩</b> splash-slide</span>
+    </div>
+  </div>
+
+  <div id="banner">
+    <div class="l1">THE POOP MAN HAS EATEN THE <span>BER!</span></div>
+    <div class="ur">پوپ مین نے بیر کھا لیا</div>
+    <div id="bannerSub"></div>
+  </div>
+  <div id="startBanner">
+    <div class="l1">MUNAWWAR <span>ON THE CHASE!</span></div>
+    <div class="ur">منور پیچھا کر رہا ہے</div>
+  </div>
+  <div id="bubble"></div>
+
+  <!-- title screen -->
+  <section id="menu" class="screen">
+    <a id="homeBtn" class="round" href="index.html" aria-label="Back to Poop Arcade" title="Poop Arcade">🏠</a>
+    <div class="logo" aria-label="Poopman Surfer">
+      <div class="word">POOPMAN<span class="drip d1"></span><span class="drip d2"></span></div>
+      <div class="word w2">SURFER<span class="drip d3"></span></div>
+      <div class="ur">پوپ مین سرفر</div>
+    </div>
+    <div class="menu-bottom">
+      <p class="tag">He ate Chowkidar Munawwar’s <b>ber</b>. Now <b>RUN!</b></p>
+      <div class="pre-play">
+        <button id="wardBtn" class="chip wardrobe">👕 Wardrobe</button>
+        <button id="themeBtn" class="chip"><span id="themeIcon">🏫</span> <span id="themeName">School</span></button>
+      </div>
+      <button id="play" class="big">▶&nbsp; RUN!</button>
+      <div class="stats"><span>Best <b id="best">0</b></span><span>Bank 💩 <b id="wallet">0</b> 🧻 <b id="tpBank">0</b></span></div>
+      <div class="toggles">
+        <button data-opt="music">🎵 Song</button>
+        <button data-opt="beat">🥁 Beat</button>
+        <button data-opt="sfx">🔊 Sounds</button>
+      </div>
+      <div class="controls">
+        <span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> splash-slide</span><span><kbd>Esc</kbd> pause</span><span class="touch">swipe on phones</span>
+      </div>
+      <div class="legend">
+        <span style="--c:#7ccf3a">💨 Fart Flight</span><span style="--c:#b06bff">🧲 Stink Magnet</span><span style="--c:#3aa6ff">👟 Toot Jump</span><span style="--c:#ffc400">x2 Double Doo-Doo</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- wardrobe -->
+  <section id="wardrobe" class="screen">
+    <div class="wr-top">
+      <button id="wrBack" class="round" aria-label="Back">◀</button>
+      <h2>WARDROBE</h2>
+      <div class="wr-banks"><div class="pill"><span class="em">💩</span><b id="wrBank">0</b></div><div class="pill tp"><span class="em">🧻</span><b id="wrTp">0</b></div></div>
+    </div>
+    <div class="wr-panel">
+      <div class="wr-nav">
+        <button id="wrPrev" class="arrow" aria-label="Previous suit">◀</button>
+        <div class="wr-info"><div id="wrName"></div><div id="wrDesc"></div></div>
+        <button id="wrNext" class="arrow" aria-label="Next suit">▶</button>
+      </div>
+      <div id="wrDots"></div>
+      <button id="wrAct" class="big"></button>
+      <div id="wrMsg">Every 💩 you collect goes into your poop bank. Spend it here!</div>
+    </div>
+  </section>
+
+  <!-- pause -->
+  <section id="pause" class="screen">
+    <div class="card">
+      <h2>Paused</h2>
+      <p>Poop Man is catching his breath…</p>
+      <button id="resume" class="big">▶&nbsp; Resume</button>
+      <button id="quit" class="ghost">Main menu</button>
+    </div>
+  </section>
+
+  <!-- game over -->
+  <section id="over" class="screen">
+    <div class="over-top">
+      <h1>PAKRA GAYA!</h1>
+      <div class="sub">CAUGHT!</div>
+      <p id="ovReason"></p>
+    </div>
+    <div class="card over-card">
+      <div id="newBest">★ NEW BEST! ★</div>
+      <div class="grid">
+        <div><small>Score</small><b id="ovScore">0</b></div>
+        <div><small>Poop</small><b id="ovPoops">0</b></div>
+        <div><small>Distance</small><b id="ovDist">0</b></div>
+        <div><small>Best</small><b id="ovBest">0</b></div>
+      </div>
+      <div class="bankline">💩 <b id="ovBank">+0</b> added to your poop bank<span class="sep">·</span> bank <b id="ovWallet">0</b></div>
+      <div class="bankline" id="ovTpLine">🧻 <b id="ovTp">+0</b> toilet paper<span class="sep">·</span> bank <b id="ovTpBank">0</b></div>
+      <button id="again" class="big">↻&nbsp; Run again</button>
+      <button id="toMenu" class="ghost">Main menu</button>
+    </div>
+  </section>
+
+  <div id="loading"><div class="spin">💩</div><div>Loading Poopman Surfer…</div></div>
+  <div id="error"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script>window.THREE || document.write('<script src="https://unpkg.com/three@0.158.0/build/three.min.js"><\/script>');</script>
+  <script src="js/audio-data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/suits.js"></script>
+  <script src="js/props.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/school.js"></script>
+  <script src="js/spawner.js"></script>
+  <script src="js/game.js"></script>
+  <script>
+    (function boot() {
+      if (!window.THREE) {
+        document.getElementById('error').textContent = 'Could not load the 3D engine (three.js). Please check your internet connection and reload.';
+        document.body.dataset.mode = 'error';
+        return;
+      }
+      // canvas textures draw text, so wait (briefly) for the web fonts first
+      const fonts = document.fonts ? Promise.all([
+        document.fonts.load('40px "Luckiest Guy"'),
+        document.fonts.load('700 30px "Noto Nastaliq Urdu"', 'پوپ بیر'),
+        document.fonts.load('700 20px "Baloo 2"'),
+      ]) : Promise.resolve();
+      Promise.race([fonts, new Promise((r) => setTimeout(r, 3500))]).catch(() => {}).then(() => {
+        try { window.game = new PM.Game(); }
+        catch (e) { console.error(e); document.getElementById('error').textContent = 'Something went wrong: ' + e.message; document.body.dataset.mode = 'error'; }
+      });
+    })();
+  </script>
+</body>
+</html>

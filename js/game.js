@@ -54,6 +54,7 @@
       // (players from before the wardrobe start with everything they've collected so far)
       if (localStorage.getItem('pm-bank') === null) localStorage.setItem('pm-bank', this.totalPoop);
       this.wallet = +(localStorage.getItem('pm-bank') || 0);
+      this.tpBank = +(localStorage.getItem('pm-tp') || 0);
       try { this.owned = JSON.parse(localStorage.getItem('pm-suits') || '["classic"]'); } catch (e) { this.owned = ['classic']; }
       if (!this.owned.includes('classic')) this.owned.push('classic');
       this.suit = this.owned.includes(localStorage.getItem('pm-suit')) ? localStorage.getItem('pm-suit') : 'classic';
@@ -122,7 +123,7 @@
       this.player = { lane: 1, prevLane: 1, x: -0.36, y: 0, z: 0, vy: 0, grounded: true, slide: 0, slideQueued: false, height: 1.8,
         lastGround: 0, flying: false, invuln: 0, stumble: 0, coyote: 0, splatAcc: 0, airT: 0 };
       this.power = { fly: 0, magnet: 0, jump: 0, double: 0 };
-      this.score = 0; this.poops = 0; this.dist = 0; this.runTime = 0; this.speed = 0; this.streak = 0; this.lastPlop = 0;
+      this.score = 0; this.poops = 0; this.tps = 0; this.dist = 0; this.runTime = 0; this.speed = 0; this.streak = 0; this.lastPlop = 0;
       this.sq = { s: 1, v: 0 }; this.landT = 0; this.flip = null;
       this.boy.spin.rotation.x = 0; this.boy.body.scale.set(1, 1, 1);
       this.guardS = { gap: 0, target: 0, mode: 'start', timer: 0, x: 0.36, y: 0, z: 0, whistle: 0, turn: 0 };
@@ -151,6 +152,7 @@
       this.guard.root.visible = true;
       $('best').textContent = Math.floor(this.best).toLocaleString();
       $('wallet').textContent = this.wallet.toLocaleString();
+      $('tpBank').textContent = this.tpBank.toLocaleString();
       if (A.ctx) A.setMusicLevel(1);
     }
     start() {
@@ -161,7 +163,7 @@
       if (this.state !== 'menu') this.resetRun();
       this.state = 'run'; this.stateT = 0;
       this.ui('hud');
-      $('poops').textContent = '0'; $('score').textContent = '000000';
+      $('poops').textContent = '0'; $('tps').textContent = '0'; $('score').textContent = '000000';
       this.guard.cap.visible = true; this.guard.cap.scale.setScalar(0.01);
       this.guard.stick.visible = true;
       this.guardS.whistle = 1.4;
@@ -202,8 +204,8 @@
       // persist stats
       this.totalPoop += this.poops;
       localStorage.setItem('pm-total', this.totalPoop);
-      this.wallet += this.poops;
-      localStorage.setItem('pm-bank', this.wallet);
+      this.wallet += this.poops; this.tpBank += this.tps;
+      localStorage.setItem('pm-bank', this.wallet); localStorage.setItem('pm-tp', this.tpBank);
       this.newBest = this.score > this.best;
       if (this.newBest) { this.best = Math.floor(this.score); localStorage.setItem('pm-best', this.best); }
     }
@@ -216,6 +218,8 @@
       $('ovBest').textContent = Math.floor(this.best).toLocaleString();
       $('newBest').style.display = this.newBest ? 'block' : 'none';
       $('ovBank').textContent = '+' + this.poops.toLocaleString();
+      $('ovTp').textContent = '+' + this.tps; $('ovTpBank').textContent = this.tpBank.toLocaleString();
+      $('ovTpLine').style.display = this.tps || this.tpBank ? '' : 'none';
       $('ovWallet').textContent = this.wallet.toLocaleString();
       $('ovReason').textContent = this.caughtReason === 'crash' ? 'Poop Man ran into trouble... and Munawwar got him!' : 'Stumbled twice — Munawwar caught up!';
       A.setMusicLevel(0.55);
@@ -323,6 +327,13 @@
       for (let i = 0; i < 2; i++) this.stars.emit(this.tmp.set(s.x, s.y, s.z), this.tmp2.set(PM.rand(-2, 2), PM.rand(1, 3), -this.speed * 0.7), { life: 0.35, s0: 0.35, s1: 0.1, alpha: 1, color: 0xffd166, drag: 3 });
       $('poops').textContent = this.poops;
       $('poopPill').classList.remove('pop'); void $('poopPill').offsetWidth; $('poopPill').classList.add('pop');
+    }
+    onTP(s) {
+      this.tps++;
+      A.tp();
+      for (let i = 0; i < 10; i++) { const a = Math.random() * Math.PI * 2; this.stars.emit(this.tmp.set(s.x, s.y, s.z), this.tmp2.set(Math.cos(a) * 3, PM.rand(1, 4), Math.sin(a) * 3 - this.speed * 0.7), { life: 0.6, s0: 0.35, s1: 0.08, alpha: 1, color: PM.pick([0xffffff, 0xbfeaff, 0xfff6c8]), drag: 3 }); }
+      $('tps').textContent = this.tps;
+      $('tpPill').classList.remove('pop'); void $('tpPill').offsetWidth; $('tpPill').classList.add('pop');
     }
     onBer(b) {
       const P = PM.POWERS[b.type];
@@ -558,6 +569,7 @@
         }
         PM.liveliness(boy, dt, (p.grounded ? 0 : -p.vy * 0.4) + (1 - sq.s) * 20);
         PM.liveliness(this.guard, dt, 0);
+        boy.thrust = this.suit === 'venger' && (this.state === 'run' || this.state === 'paused') ? (p.flying ? 1 : !p.grounded && this.power.jump > 0 ? 0.6 : 0) : 0;
         boy.updateCloth(t, wind, lift);
       }
 
@@ -700,6 +712,7 @@
     }
     // =========================================================== wardrobe
     wardSuit() { return PM.SUITS[this.wardIdx].id; }
+    canAfford(S) { return this.wallet >= S.price && this.tpBank >= (S.tp || 0); }
     openWardrobe() {
       if (this.state !== 'menu') return;
       this.state = 'wardrobe'; this.stateT = 0;
@@ -726,15 +739,18 @@
       const S = PM.SUITS[this.wardIdx], btn = $('wrAct');
       if (this.owned.includes(S.id)) {
         if (this.suit !== S.id) { this.suit = S.id; localStorage.setItem('pm-suit', S.id); A.powerUp(); this.sq.s = 1.2; }
-      } else if (this.wallet >= S.price) {
-        this.wallet -= S.price; this.owned.push(S.id); this.suit = S.id;
-        localStorage.setItem('pm-bank', this.wallet); localStorage.setItem('pm-suits', JSON.stringify(this.owned)); localStorage.setItem('pm-suit', S.id);
+      } else if (this.canAfford(S)) {
+        this.wallet -= S.price; this.tpBank -= S.tp || 0; this.owned.push(S.id); this.suit = S.id;
+        localStorage.setItem('pm-bank', this.wallet); localStorage.setItem('pm-tp', this.tpBank); localStorage.setItem('pm-suits', JSON.stringify(this.owned)); localStorage.setItem('pm-suit', S.id);
         A.buy(); this.sq.s = 1.25; this.sq.v = 0;
         for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2; this.stars.emit(this.tmp.set(0, 1.1, 0.2), this.tmp2.set(Math.cos(a) * 3, PM.rand(1, 5), Math.sin(a) * 3), { life: 0.9, s0: 0.3, s1: 0.08, alpha: 1, color: PM.pick([0xffe066, 0xffd447, 0xffffff, S.color]), drag: 2, grav: -4 }); }
         $('wrMsg').textContent = `${S.name} is yours! Wear it with pride.`;
       } else {
         A.bonk(); btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake');
-        $('wrMsg').textContent = `Need ${(S.price - this.wallet).toLocaleString()} more poop. Go collect some!`;
+        const need = [];
+        if (this.wallet < S.price) need.push(`${(S.price - this.wallet).toLocaleString()} more 💩`);
+        if (this.tpBank < (S.tp || 0)) need.push(`${S.tp - this.tpBank} more 🧻`);
+        $('wrMsg').textContent = `Need ${need.join(' and ')}. Keep running!`;
         return;
       }
       this.renderWard(true);
@@ -744,13 +760,13 @@
       this.boy.setSuit(S.id);
       $('wrName').textContent = S.name; $('wrName').style.color = S.color;
       $('wrDesc').textContent = S.desc;
-      $('wrBank').textContent = this.wallet.toLocaleString();
+      $('wrBank').textContent = this.wallet.toLocaleString(); $('wrTp').textContent = this.tpBank.toLocaleString();
       btn.className = 'big';
       if (own && this.suit === S.id) { btn.textContent = '✓ EQUIPPED'; btn.classList.add('equipped'); }
       else if (own) btn.textContent = 'WEAR IT';
-      else { btn.innerHTML = `BUY &nbsp;<span class="em">💩</span> ${S.price.toLocaleString()}`; btn.classList.add(this.wallet >= S.price ? 'buy' : 'locked'); }
+      else { btn.innerHTML = `BUY &nbsp;<span class="em">💩</span> ${S.price.toLocaleString()}` + (S.tp ? ` + <span class="em">🧻</span> ${S.tp}` : ''); btn.classList.add(this.canAfford(S) ? 'buy' : 'locked'); }
       [...$('wrDots').children].forEach((d, i) => { d.classList.toggle('on', i === this.wardIdx); d.classList.toggle('own', this.owned.includes(PM.SUITS[i].id)); });
-      if (!keepMsg) $('wrMsg').textContent = own ? 'Swipe or drag Poop Man to spin him round.' : 'Every 💩 you collect goes into your poop bank. Spend it here!';
+      if (!keepMsg) $('wrMsg').textContent = own ? 'Swipe or drag Poop Man to spin him round.' : S.tp ? 'Needs poop AND rare toilet-paper rolls 🧻 (one hides in some poop lines).' : 'Every 💩 you collect goes into your poop bank. Spend it here!';
     }
     ui(mode) {
       document.body.dataset.mode = mode;

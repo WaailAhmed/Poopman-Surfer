@@ -154,98 +154,141 @@
 
   // ======================================================================= POOP MAN (body; clothes come from suits.js)
   PM.buildPoopMan = function () {
-    const SK = 0xddab8c, SK_D = 0xc99474, LIP_U = 0xb4706b, LIP_L = 0xcd8b86, HAIR = 0x15100d;
-    const rig = makeRig({ hipY: 0.9, spineY: 0.06, torso: 0.5, neckH: 0.1, shX: 0.215, shY: 0.43, upper: 0.27, hipX: 0.09, thigh: 0.4, shin: 0.4 });
+    const SK = 0xd4a07b, SK_D = 0xb98663;
+    const rig = makeRig({ hipY: 0.9, spineY: 0.06, torso: 0.5, neckH: 0.045, shX: 0.215, shY: 0.43, upper: 0.27, hipX: 0.09, thigh: 0.4, shin: 0.4 });
     const B = rig.bags;
     rig.kind = 'boy';
 
-    // long slim neck with a hint of an Adam's apple
-    B.neck.add(PM.taperTube([V(0, -0.04, -0.005), V(0, 0.06, 0), V(0, 0.15, 0.005)], (t) => 0.056 - 0.006 * t, { seg: 6, radial: 14, caps: true }), SK);
+    // long slim neck
+    B.neck.add(PM.taperTube([V(0, -0.04, -0.005), V(0, 0.04, 0), V(0, 0.12, 0.008)], (t) => 0.064 - 0.006 * t, { seg: 6, radial: 16, caps: true }), SK);
 
-    // ---- sculpted head
-    const R = 0.2, C = V(0, 0.18, 0.01);
-    const shape = headShape({ sx: 0.87, sy: 1.08, sz: 0.97, jaw: 0.3, chin: 0.08, occ: 0.07, low: 0.13, bumps: [
-      [0.36, 0.09, 0.93, 0.13, -0.075], [0.3, 0.29, 0.91, 0.16, 0.035], [0.6, -0.12, 0.78, 0.2, 0.045],
-      [0.78, 0.36, 0.52, 0.18, -0.03], [0, -0.45, 0.9, 0.15, 0.03], [0, 0.05, 1, 0.09, 0.02]] });
-    const S = surfacer(shape, R, C);
+    // ---- v3 head: one dense sculpt (nose, lips, cheekbones and chin are part of the mesh) + a painted face texture
+    const R = 0.2, C = V(0, 0.185, 0.012);
+    const FB = [ // front features [x, y, sigmaX, sigmaY, push]; non-zero x is mirrored
+      [0.33, 0.05, 0.13, 0.1, -0.075],   // eye sockets
+      [0.33, 0.27, 0.2, 0.07, 0.03],     // brow ridge
+      [0.55, -0.02, 0.15, 0.11, 0.02],   // cheekbones
+      [0.5, -0.36, 0.13, 0.13, -0.008],  // soft cheeks
+      [0, -0.2, 0.07, 0.06, 0.085],      // nose tip
+      [0.08, -0.235, 0.045, 0.04, 0.055], // nostril wings
+      [0, -0.44, 0.2, 0.1, 0.05],        // mouth mound
+      [0, -0.4, 0.12, 0.035, 0.024],     // upper lip
+      [0, -0.49, 0.12, 0.045, 0.045],    // lower lip (the pout)
+      [0, -0.74, 0.16, 0.1, 0.035],      // chin
+      [0.8, 0.35, 0.15, 0.18, -0.03],    // temples
+    ];
+    const feats = []; for (const f of FB) { feats.push(f); if (f[0]) feats.push([-f[0], f[1], f[2], f[3], f[4]]); }
+    const shapeOf = (features) => (v) => {
+      let r = 1;
+      const front = PM.smooth((v.z - 0.1) / 0.4);
+      if (features && front > 0) {
+        for (const [x, y, sx, sy, a] of feats) { const dx = (v.x - x) / sx, dy = (v.y - y) / sy; r += a * front * Math.exp(-0.5 * (dx * dx + dy * dy)); }
+        r += front * Math.exp(-0.5 * (v.x / 0.06) ** 2) * PM.smooth((0.26 - v.y) / 0.44) * PM.smooth((v.y + 0.27) / 0.05) * 0.13; // nose bridge
+      }
+      let x = v.x * r * 0.8, y = v.y * r * 1.12, z = v.z * r * 0.98;
+      const k = PM.smooth((0.1 - v.y) / 1.1);
+      x *= 1 - 0.29 * k - 0.08 * k * k; z *= 1 - 0.08 * k;
+      if (v.z > 0) z += 0.07 * k * v.z; else z *= 1 - 0.25 * k;
+      if (v.y < 0) y *= 1 - 0.1 * Math.min(1, -v.y);
+      if (v.z < 0 && v.y > -0.35) z *= 1.03;
+      v.set(x, y, z);
+    };
+    const shape = shapeOf(true);
+    const S = (x, y, z, out = 0) => { const n = V(x, y, z).normalize(), v = n.clone(); shape(v); return v.addScaledVector(n, out).multiplyScalar(R).add(C); };
     rig.face = { S, R, C };
-    const blush = new T.Color(0xe4988c), skinC = new T.Color(SK), shadeC = new T.Color(SK_D);
-    const headGeo = PM.sculptSphere(48, 36, shape);
-    headGeo.scale(R, R, R); headGeo.translate(C.x, C.y, C.z);
-    B.head.add(PM.paint(headGeo, (x, y, z) => {
-      const ly = (y - C.y) / R, lx = (x - C.x) / R, lz = (z - C.z) / R;
-      const c = skinC.clone();
-      const ch = Math.exp(-((Math.abs(lx) - 0.5) ** 2 + (ly + 0.22) ** 2) / 0.03) * (lz > 0 ? 1 : 0);
-      c.lerp(blush, ch * 0.28);
-      if (ly < -0.75) c.lerp(shadeC, PM.clamp((-0.75 - ly) * 1.5, 0, 0.5));
-      return c;
-    }), null);
+    const faceTex = PM.tex(PM.canvas(1024, 1024, (g, w, h) => {
+      const F = PM.facePainter(g, w, h);
+      g.fillStyle = PM.hex(SK); g.fillRect(0, 0, w, h);
+      // warmth and shade
+      for (const s of [1, -1]) F.blob(s * 0.47, -0.2, 0.22, 'rgba(212,118,98,0.18)', 'rgba(212,118,98,0)');
+      F.blob(0, -0.19, 0.1, 'rgba(205,112,96,0.22)', 'rgba(205,112,96,0)');
+      const j0 = F.P(0, -0.62)[1], j1 = F.P(0, -0.98)[1], jg = g.createLinearGradient(0, j0, 0, j1);
+      jg.addColorStop(0, 'rgba(150,92,62,0)'); jg.addColorStop(1, 'rgba(150,92,62,0.38)'); g.fillStyle = jg; g.fillRect(0, j0, w, j1 - j0 + 40);
+      // hairline + sideburns, so the hair blends into the skin
+      const h0 = F.P(0, 0.56)[1], h1 = F.P(0, 0.7)[1], hg = g.createLinearGradient(0, h0, 0, h1);
+      hg.addColorStop(0, 'rgba(30,20,15,0)'); hg.addColorStop(1, 'rgba(30,20,15,0.9)'); g.fillStyle = hg; g.fillRect(0, h1 - 400, w, h0 - h1 + 400);
+      // eyebrows: medium, gently arched, painted hair by hair
+      for (const s of [1, -1]) {
+        const top = [[0.09, 0.255], [0.19, 0.292], [0.32, 0.315], [0.44, 0.305], [0.55, 0.262]], bot = [[0.55, 0.248], [0.44, 0.276], [0.32, 0.276], [0.19, 0.252], [0.09, 0.208]];
+        F.fill([...top, ...bot].map(([x, y]) => [s * x, y]), 'rgba(26,17,12,0.92)');
+        const rnd = PM.seeded(s > 0 ? 7 : 9);
+        for (let i = 0; i < 40; i++) { const t = rnd(), x = 0.09 + t * 0.44, y = 0.222 + Math.sin(t * Math.PI) * 0.065 + (rnd() - 0.5) * 0.035 * (1 - t * 0.5); F.stroke([[s * x, y], [s * (x + 0.03), y + 0.01]], 0.006, 'rgba(14,9,6,0.7)'); }
+      }
+      // lids, creases and soft under-eye shadow
+      for (const s of [1, -1]) {
+        F.stroke([[s * 0.19, 0.16], [s * 0.33, 0.205], [s * 0.48, 0.17]], 0.012, 'rgba(120,68,48,0.5)');
+        F.stroke([[s * 0.22, -0.085], [s * 0.33, -0.115], [s * 0.46, -0.085]], 0.03, 'rgba(150,88,66,0.2)');
+      }
+      // nose: side shading, nostrils, shadow under the tip
+      for (const s of [1, -1]) {
+        F.stroke([[s * 0.07, 0.17], [s * 0.075, -0.05], [s * 0.1, -0.2]], 0.035, 'rgba(160,96,70,0.16)');
+        F.stroke([[s * 0.025, -0.292], [s * 0.05, -0.285], [s * 0.07, -0.29]], 0.018, 'rgba(70,32,26,0.75)');
+        F.stroke([[s * 0.06, -0.19], [s * 0.115, -0.225], [s * 0.115, -0.265], [s * 0.085, -0.285]], 0.012, 'rgba(130,70,50,0.45)');
+      }
+      F.blob(0, -0.31, 0.07, 'rgba(130,70,52,0.3)', 'rgba(130,70,52,0)');
+      // lips: the pout
+      for (const s of [1, -1]) F.stroke([[s * 0.03, -0.31], [s * 0.035, -0.39]], 0.016, 'rgba(150,88,66,0.22)');
+      F.blob(0, -0.37, 0.13, 'rgba(70,45,35,0.07)', 'rgba(70,45,35,0)');
+      F.fill([[-0.21, -0.448], [-0.13, -0.414], [-0.05, -0.388], [0, -0.401], [0.05, -0.388], [0.13, -0.414], [0.21, -0.448], [0.1, -0.453], [0, -0.457], [-0.1, -0.453]], '#a95a52');
+      F.fill([[-0.2, -0.452], [0, -0.459], [0.2, -0.452], [0.18, -0.47], [0.11, -0.515], [0, -0.532], [-0.11, -0.515], [-0.18, -0.47]], '#bd7168');
+      F.blob(0.035, -0.49, 0.04, 'rgba(255,214,200,0.38)', 'rgba(255,214,200,0)');
+      F.stroke([[-0.22, -0.455], [-0.12, -0.452], [0, -0.458], [0.12, -0.452], [0.22, -0.455]], 0.012, '#5e2a28');
+    }), { wrap: false });
+    const headGeo = PM.sculptHead(140, 110, shape); headGeo.scale(R, R, R); headGeo.translate(C.x, C.y, C.z);
+    // outline shell without the nose/lips, so no stray lines across the face
+    const olGeo = PM.sculptHead(56, 42, shapeOf(false)); olGeo.scale(R, R, R); olGeo.translate(C.x, C.y, C.z);
+    const head = new T.Mesh(headGeo, PM.charTex(faceTex)); head.castShadow = true;
+    head.add(new T.Mesh(olGeo, PM.outlineMat(0.013)));
+    rig.j.head.add(head);
     // ears
     for (const s of [1, -1]) {
-      const e = S(s, 0.02, -0.06, -0.08);
-      B.head.add(G.sphere(1, 14, 10), SK, { pos: [e.x, e.y, e.z], scale: [0.026, 0.06, 0.04], rot: [0, s * -0.35, 0] });
-      B.head.add(G.sphere(1, 10, 8), SK_D, { pos: [e.x + s * 0.008, e.y, e.z + 0.004], scale: [0.012, 0.038, 0.024], rot: [0, s * -0.35, 0], outline: false });
+      const e = S(s, 0.04, -0.06, 0.0);
+      B.head.add(G.sphere(1, 16, 12), SK, { pos: [e.x - s * 0.008, e.y, e.z], scale: [0.019, 0.056, 0.038], rot: [0.1, s * -0.35, s * -0.06] });
+      B.head.add(G.sphere(1, 12, 8), SK_D, { pos: [e.x + s * 0.002, e.y + 0.006, e.z + 0.006], scale: [0.009, 0.036, 0.022], rot: [0.1, s * -0.35, s * -0.06], outline: false });
     }
-    // nose: straight, slightly long
-    B.head.add(PM.taperTube([S(0, 0.15, 1, 0.0), S(0, -0.02, 1, 0.04), S(0, -0.18, 1, 0.09)], (t) => [R * (0.032 + 0.014 * t), R * (0.04 + 0.014 * t)], { seg: 10, radial: 10, caps: true }), SK, { outline: false });
-    const tip = S(0, -0.23, 1, 0.105);
-    B.head.add(G.sphere(0.078 * R, 14, 10), SK, { pos: [tip.x, tip.y, tip.z], scale: [1.1, 0.92, 1], outline: false });
-    for (const s of [1, -1]) {
-      const w = S(s * 0.085, -0.27, 1, 0.045);
-      B.head.add(G.sphere(0.052 * R, 10, 8), SK, { pos: [w.x, w.y, w.z], scale: [1, 0.85, 1], outline: false });
-      const h = S(s * 0.045, -0.3, 1, 0.065);
-      B.head.add(G.sphere(0.022 * R, 8, 6), 0x7a4a38, { pos: [h.x, h.y, h.z], scale: [1.3, 0.6, 1], outline: false });
-    }
-    // pouty lips (the photo's signature look)
-    const up = [[-0.21, -0.465], [-0.1, -0.425], [0, -0.445], [0.1, -0.425], [0.21, -0.465]].map(([x, y], i) => S(x, y, 1, 0.03 + (i === 2 ? 0.022 : i % 2 ? 0.016 : 0)));
-    B.head.add(PM.taperTube(up, (t) => [R * (0.022 + 0.03 * Math.sin(PI * t)), R * (0.03 + 0.045 * Math.sin(PI * t))], { seg: 16, radial: 10, caps: true }), LIP_U, { outline: false });
-    const lo = [[-0.19, -0.485], [0, -0.545], [0.19, -0.485]].map(([x, y], i) => S(x, y, 1, 0.035 + (i === 1 ? 0.03 : 0)));
-    B.head.add(PM.taperTube(lo, (t) => [R * (0.02 + 0.045 * Math.sin(PI * t)), R * (0.025 + 0.05 * Math.sin(PI * t))], { seg: 16, radial: 10, caps: true }), LIP_L, { outline: false });
-    B.head.add(PM.taperTube([[-0.2, -0.475], [0, -0.485], [0.2, -0.475]].map(([x, y]) => S(x, y, 1, 0.045)), R * 0.008, { seg: 10, radial: 5, caps: true }), 0x6a3232, { outline: false });
-    // thick straight brows
-    for (const s of [1, -1]) brow(B.head, S, [[0.12, 0.31, 0.95], [0.32, 0.355, 0.88], [0.56, 0.31, 0.78]], s, R * 0.085, 0x120c09, 0.035);
-    // eyes: dark brown, heavy sleepy lids
-    addEyes(rig, rig.j.head, S, R, { ex: 0.36, ey: 0.07, ez: 0.93, er: 0.14, inset: 0.06, iris: '#3a2416', ring: '#7a5236', lid: 0.14, lidCover: 1.15, lowCover: 0.55,
-      skin: SK, lash: 0x1c120c, crease: SK_D, lowEdge: 0xc28d70, look: -0.08 });
+    // eyes: dark brown, almond, a little sleepy
+    addEyes(rig, rig.j.head, S, R, { ex: 0.33, ey: 0.05, ez: 0.94, er: 0.14, inset: 0.065, iris: '#2e1d12', ring: '#6b4730', lid: 0.3, lidCover: 1.15, lowCover: 0.5,
+      skin: SK, lash: 0x16100c, crease: SK_D, lowEdge: 0xb98063, look: -0.04 });
 
-    // ---- wavy, voluminous hair: a scalp shell + flowing locks
+    // ---- hair: straight and thick, parted on his right, a heavy fringe swept across to his left
     const hair = new PM.Bag();
-    const hairShape = (v) => { const up2 = Math.max(0, v.y); const k = 1.035 + 0.11 * Math.pow(up2, 1.4) + 0.02 * Math.sin(v.x * 9) * Math.sin(v.z * 7); const n = v.clone(); shape(v); v.addScaledVector(n, k - 1); };
-    const shell = PM.sculptSphere(40, 30, hairShape, (d) => {
-      let thr = mix(-0.5, 0.5, (d.z + 1) / 2);
-      if (Math.abs(d.x) > 0.72 && d.z > -0.45) thr = Math.min(thr, 0.18);
-      return d.y > thr;
-    });
+    const AB = [[0, 0.6], [0.5, 0.56], [0.9, 0.4], [1.4, 0.3], [1.75, 0.26], [2.2, -0.1], [2.6, -0.4], [Math.PI, -0.5]];
+    const hairline = (d) => { const a = Math.abs(Math.atan2(d.x, d.z)); for (let i = 1; i < AB.length; i++) if (a <= AB[i][0]) return mix(AB[i - 1][1], AB[i][1], (a - AB[i - 1][0]) / (AB[i][0] - AB[i - 1][0])); return -0.56; };
+    const lift = (n) => (0.032 + 0.095 * Math.pow(Math.max(0, n.y), 1.3)) * (n.z < 0 ? 1 + n.z * 0.25 : 1);
+    const shell = PM.sculptSphere(56, 40, (v) => { const n = v.clone(); shape(v); v.addScaledVector(n, lift(n)); }, (d) => d.y > hairline(d));
     shell.scale(R, R, R); shell.translate(C.x, C.y, C.z);
-    hair.add(shell, HAIR, { outline: false });
-    const rnd = PM.seeded(2025);
-    const lock = (root, flow, len, puff, width, curl) => {
-      const pts = [];
-      const r0 = V(...root).normalize(), f = V(...flow);
-      for (let i = 0; i <= 4; i++) {
-        const t = i / 4, d = r0.clone().addScaledVector(f, len * t).normalize();
-        const v = d.clone(); shape(v);
-        pts.push(v.addScaledVector(d, 0.05 + puff * Math.sin(PI * Math.min(1, t * 1.1)) + 0.03 * t).multiplyScalar(R).add(C));
-      }
-      const last = pts[4], prev = pts[3], dir = last.clone().sub(prev).normalize();
-      pts.push(last.clone().addScaledVector(dir, 0.035).add(V(...curl).multiplyScalar(R)));
-      const S2 = 14, RAD = 7;
-      const g = PM.taperTube(pts, (t) => { const k = (t < 0.12 ? 0.7 + (t / 0.12) * 0.3 : 1) * (1 - Math.pow(t, 1.8) * 0.88); return [0.085 * R * k, 0.19 * R * width * k]; }, { seg: S2, radial: RAD, caps: true });
-      const shadeB = rnd() < 0.5 ? 0x2b1f18 : 0x241a14;
-      tubeColors(g, S2, RAD, (t) => new T.Color(0x120d0a).lerp(new T.Color(shadeB), 0.6 * Math.sin(PI * t)).getHex());
-      hair.add(g, null, { outline: true });
+    { const dirs = shell.userData.dirs, ca = new Float32Array(shell.attributes.position.count * 3), c = new T.Color();
+      dirs.forEach((d, i) => { c.set(0x181009).lerp(new T.Color(0x2a1d15), 0.5 + 0.5 * Math.sin(Math.atan2(d.x, d.z) * 26 + d.y * 6)).lerp(new T.Color(0x0f0a07), PM.clamp((d.y - hairline(d)) * -6 + 1, 0, 0.6)); ca.set([c.r, c.g, c.b], i * 3); });
+      shell.setAttribute('color', new T.BufferAttribute(ca, 3)); }
+    hair.add(shell, null, { outline: false });
+    const rnd = PM.seeded(2026);
+    const strand = (keys, puff, width, thick) => {
+      const pts = [], nrm = [], n = keys.length;
+      keys.forEach(([x, y, z], i) => { const t = i / (n - 1), d = V(x, y, z).normalize(); pts.push(S(d.x, d.y, d.z, lift(d) + 0.012 + puff * Math.sin(Math.PI * Math.min(1, t * 1.15)))); nrm.push(d.clone()); });
+      const sheen = 0.2 + rnd() * 0.25;
+      hair.add(PM.ribbon(pts, nrm, (t) => width * (t < 0.1 ? 0.75 + t * 2.5 : 1) * (1 - Math.pow(t, 2.4) * 0.92), (t) => thick * (1 - t * 0.6),
+        (t) => new T.Color(0x110b08).lerp(new T.Color(0x3a2a20), sheen * Math.sin(Math.PI * t)).getHex(), { seg: 18, radial: 8 }), null);
     };
-    // fringe falling over the forehead, swept to his right (-x)
-    for (const x of [-0.44, -0.27, -0.1, 0.07, 0.24, 0.4]) lock([x, 0.66, 0.74], [-0.32 - rnd() * 0.12, -0.62, 0.12], 0.6 + rnd() * 0.15, 0.1 + rnd() * 0.05, 1.0, [-0.04, 0.03, 0.05]);
-    // big wave on top, rolling forward
-    for (const x of [-0.38, -0.13, 0.12, 0.36]) lock([x, 0.9, 0.36], [-0.12, 0.05, 1.0], 0.62 + rnd() * 0.1, 0.13 + rnd() * 0.04, 1.15, [0, -0.06, 0.02]);
-    // crown swirl
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2 + 0.3; lock([Math.cos(a) * 0.4, 0.92, Math.sin(a) * 0.4 - 0.1], [Math.cos(a) * 0.8, -0.45, Math.sin(a) * 0.8 - 0.2], 0.5 + rnd() * 0.1, 0.1 + rnd() * 0.04, 1.1, [Math.cos(a) * 0.04, 0.04, Math.sin(a) * 0.04]); }
-    // sides over the ears
-    for (const s of [1, -1]) for (const z of [0.3, 0.02, -0.3]) lock([s * 0.8, 0.5, z], [s * 0.1, -0.85, -0.18], 0.36 + rnd() * 0.08, 0.07, 0.95, [s * 0.05, 0.02, -0.02]);
-    // back, down to the nape
-    for (const x of [-0.5, -0.18, 0.14, 0.46]) lock([x, 0.5, -0.82], [0, -0.92, -0.25], 0.42 + rnd() * 0.08, 0.09, 1.0, [0, 0.03, -0.05]);
-    rig.hair = hair.build(0.009, true, PM.charMat);
+    const W0 = 0.028, H0 = 0.009;
+    // the fringe, sweeping from the part across the forehead to his left brow
+    strand([[-0.36, 0.8, 0.5], [-0.15, 0.73, 0.68], [0.08, 0.6, 0.8], [0.28, 0.46, 0.88], [0.44, 0.36, 0.84]], 0.05, W0 * 1.45, H0);
+    strand([[-0.3, 0.86, 0.38], [-0.04, 0.79, 0.6], [0.2, 0.63, 0.76], [0.42, 0.48, 0.8], [0.6, 0.4, 0.7]], 0.06, W0 * 1.45, H0);
+    strand([[-0.42, 0.75, 0.55], [-0.26, 0.63, 0.75], [-0.06, 0.5, 0.86], [0.1, 0.39, 0.92], [0.2, 0.34, 0.94]], 0.035, W0 * 1.1, H0);
+    strand([[-0.22, 0.9, 0.3], [0.06, 0.85, 0.48], [0.35, 0.7, 0.62], [0.58, 0.55, 0.62], [0.72, 0.45, 0.55]], 0.07, W0 * 1.3, H0);
+    strand([[-0.44, 0.7, 0.6], [-0.42, 0.56, 0.78], [-0.34, 0.44, 0.86], [-0.27, 0.38, 0.9]], 0.02, W0 * 0.9, H0);
+    strand([[-0.12, 0.8, 0.55], [0.12, 0.7, 0.7], [0.32, 0.57, 0.78], [0.5, 0.45, 0.76]], 0.06, W0, H0);
+    strand([[-0.25, 0.8, 0.52], [0.0, 0.66, 0.74], [0.18, 0.5, 0.85], [0.32, 0.38, 0.88], [0.4, 0.3, 0.87]], 0.045, W0 * 1.2, H0);
+    strand([[-0.05, 0.86, 0.45], [0.2, 0.74, 0.62], [0.42, 0.56, 0.72], [0.56, 0.42, 0.72], [0.62, 0.32, 0.7]], 0.06, W0 * 1.2, H0);
+    strand([[-0.38, 0.78, 0.5], [-0.2, 0.68, 0.7], [0.0, 0.55, 0.83], [0.08, 0.43, 0.9], [0.06, 0.36, 0.93]], 0.03, W0, H0);
+    // over the top, from the part to the left side
+    for (const z of [0.12, -0.08, -0.3]) strand([[-0.35, 0.92, z], [-0.04, 0.97, z + 0.08], [0.32, 0.88, z + 0.1], [0.62, 0.68, z + 0.1], [0.82, 0.46, z + 0.06]], 0.075, W0 * 1.35, H0);
+    // the short side, right of the part
+    for (const z of [0.42, 0.1, -0.25]) strand([[-0.42, 0.85, z], [-0.63, 0.72, z - 0.05], [-0.8, 0.54, z - 0.08], [-0.9, 0.4, z - 0.12]], 0.022, W0 * 1.1, H0);
+    // left side over the ear
+    for (const z of [0.2, -0.1, -0.38]) strand([[0.55, 0.8, z], [0.78, 0.6, z - 0.03], [0.9, 0.44, z - 0.05], [0.94, 0.34, z - 0.06]], 0.02, W0 * 1.1, H0);
+    // crown to nape
+    for (const x of [-0.5, -0.22, 0.06, 0.32, 0.56]) strand([[x * 0.6, 0.92, -0.3], [x, 0.55, -0.8], [x, 0.1, -0.98], [x * 0.9, -0.25, -0.95]], 0.018, W0 * 1.3, H0);
+    rig.hair = hair.build(0.006, true, PM.addRim(new T.MeshToonMaterial({ vertexColors: true, gradientMap: PM.gradChar }), 0.12));
     rig.hairPivot = new T.Group(); rig.hairPivot.position.copy(C); rig.hair.position.set(-C.x, -C.y, -C.z);
     rig.hairPivot.add(rig.hair); rig.j.head.add(rig.hairPivot);
 
@@ -541,6 +584,10 @@
       } else if (suit === 'mummy') {
         S_(P, 'head', 0.1, 0, 0.25 + b * 3); S_(P, 'shL', -1.5 + b * 2, 0, 0.1); S_(P, 'elL', -0.1); S_(P, 'shR', -1.45 - b * 2, 0, -0.1); S_(P, 'elR', -0.15);
         S_(P, 'knL', 0.15); S_(P, 'hipL', -0.1);
+      } else if (suit === 'venger') { // hero stance: chest out, one fist on the hip, the other clenched
+        S_(P, 'spine', -0.1 + b); S_(P, 'neck', -0.05); S_(P, 'head', -0.16, 0.12, 0);
+        S_(P, 'shL', 0.15, 0.35, 0.72); S_(P, 'elL', -1.85); S_(P, 'shR', -0.08, 0, -0.22); S_(P, 'elR', -0.35);
+        S_(P, 'hipL', 0, 0, 0.13); S_(P, 'hipR', 0, 0, -0.13); S_(P, 'anL', 0, 0, -0.1); S_(P, 'anR', 0, 0, 0.1);
       } else if (suit === 'dulha') {
         S_(P, 'head', 0.12, 0.15, 0.08); S_(P, 'shL', -0.55, 0, -0.32); S_(P, 'elL', -1.55); S_(P, 'shR', -0.55, 0, 0.32); S_(P, 'elR', -1.55);
       } else {
