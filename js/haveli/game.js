@@ -162,7 +162,19 @@
       $('sens2').value = this.settings.sens; $('vol2').value = this.settings.vol;
     }
     saveSettings() { localStorage.setItem('hv-settings', JSON.stringify(this.settings)); }
+    /** phones: go full screen (and landscape where allowed) — must run inside the tap that starts the game */
+    goFullscreen() {
+      if (!TOUCH) return;
+      const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+      try {
+        const p = req.call(el, { navigationUI: 'hide' });
+        const lock = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } };
+        if (p && p.then) p.then(lock).catch(() => {}); else lock();
+      } catch (e) { /* iPhone Safari: no page fullscreen (use Add to Home Screen) */ }
+    }
     start() {
+      this.goFullscreen();
       S.init(); S.setVolume(this.settings.vol);
       this.practice = this.settings.diff === 'practice';
       this.makeMunawwar(this.settings.model);
@@ -713,6 +725,8 @@
       btn('bTorch', () => this.toggleTorch()); btn('bDrop', () => this.drop()); btn('bPause', () => this.pause());
       // menus
       $('play').addEventListener('click', () => this.start());
+      // after Restart / Menu (a page reload) or leaving full screen: the next tap in the game goes full screen again
+      if (TOUCH) addEventListener('pointerdown', () => { if (this.state === 'play' || this.state === 'cut') this.goFullscreen(); }, true);
       for (const b of document.querySelectorAll('[data-diff]')) b.addEventListener('click', () => { this.settings.diff = b.dataset.diff; this.saveSettings(); this.syncMenu(); });
       for (const b of document.querySelectorAll('[data-model]')) b.addEventListener('click', () => { this.settings.model = b.dataset.model; this.saveSettings(); this.syncMenu(); this.makeMunawwar(this.settings.model); this.mun.spawn(V(11, 0, 8.5)); this.mun.setState('idle'); });
       for (const [a, b] of [['sens', 'sens2'], ['vol', 'vol2']]) for (const id of [a, b]) $(id).addEventListener('input', (e) => { this.settings[a] = +e.target.value; this.saveSettings(); this.syncMenu(); if (a === 'vol') S.setVolume(this.settings.vol); });
