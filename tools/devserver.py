@@ -9,6 +9,10 @@ from urllib.parse import urlparse, parse_qs
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 class NoCache(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, fmt, *args):  # only log problems (a flood of 200 lines can fill the console pipe and stall)
+        if len(args) > 1 and str(args[1])[:1] in '23': return
+        super().log_message(fmt, *args)
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store, must-revalidate')
         super().end_headers()
@@ -28,4 +32,8 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
 
 os.chdir(ROOT)
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-http.server.ThreadingHTTPServer(('127.0.0.1', port), NoCache).serve_forever()
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128  # the default (5) makes Windows refuse connections when a game loads many files at once
+
+Server(('127.0.0.1', port), NoCache).serve_forever()

@@ -95,3 +95,9 @@ footer { text-align: center; margin: 26px auto 6px; font: 700 14px var(--ui); op
   .logo .word { -webkit-text-stroke-width: 7px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+
+/* Munawwar ki Haveli card */
+.art.haveli { background: radial-gradient(circle at 50% 45%, #4a1010, #0a0505 75%); }
+.badge.red { background: #b0101a; color: #fff; }
+.card.haveli .info h2 { color: #7a0a10; }
+.btn.scary { background: linear-gradient(#c01016, #6a0508); color: #fff; box-shadow: 0 4px 0 #3a0003; }

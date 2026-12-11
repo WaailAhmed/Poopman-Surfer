@@ -1,7 +1,7 @@
 # 💩 Poop Arcade: Poopman Surfer
 
-The site's homepage is **Poop Arcade** (`index.html`): pick a game. Poopman Surfer (`surfer.html`) is playable;
-Poop Granny is locked (coming soon), and more games are on the way.
+The site's homepage is **Poop Arcade** (`index.html`): pick a game. **Poopman Surfer** (`surfer.html`) and the
+horror game **Munawwar ki Haveli** (`haveli.html`) are playable, and more games are on the way.
 
 A 3D endless-runner parody. Poop Man ate Chowkidar Munawwar's ber (jujube), and now he's running down the corridor
 of Govt. Poop High School (or, if you pick the City map, the railway tracks of a sunny Karachi-style neighbourhood).
@@ -75,3 +75,42 @@ into `js/audio-data.js` so the game also works straight from disk).
 | `tools/poster.html` | the 1080×1350 update poster (render with headless Chrome, see the comment at its top) |
 | `tools/devserver.py` | local no-cache server (also saves homepage thumbnails from the game canvas) |
 | `js/audio.js` | music, voice lines, synthesized sound effects |
+
+## Munawwar ki Haveli (`haveli.html`)
+
+A first-person horror hide-and-seek game. After school, Munawwar lures Poop Man out of the Class 4 room with a ber
+and locks him in his old haveli (an intro cutscene, skippable). Find **5 ber** hidden around the house and escape
+through the main door. Munawwar's face is the real Munawwar (used with his permission), wrapped on a carved 3D head.
+
+* **The haveli**: 3 floors (tehkhana, ground, upstairs) around an open courtyard with a dead ber tree. Rooms include
+  the kitchen, dining room, a boarded-up store, the bathroom, the baithak with an old TV, bedrooms, a library,
+  a junk room full of sheet-covered furniture and the basement cages.
+* **Munawwar** patrols, **hears** you (running, doors, drawers, dropped items, creaky floorboards, the TV) and **sees**
+  you in light (crouch in the dark, the Poop Torch makes you visible). He opens doors, searches hiding places,
+  checks the almirah he saw you jump into, and swings his bloody bat.
+* **Jump** over fallen ceiling beams in the upstairs gallery: Munawwar has to clamber over them slowly.
+* **Ber** sit in bunches that twinkle in the dark; your empty ber slots glow when one is close by. Two are in plain
+  sight, one is tucked inside something, one is in the tehkhana and one is behind a lock.
+* **Hide** under beds or inside almirahs. **Items**: the tehkhana key (basement door), the almari key (his locked steel
+  almirah) and a hammer (breaks the planks on the store door). Bers can be inside drawers, the fridge, a toilet tank...
+* **💩 Poop** anywhere: Munawwar comes to sniff it ("mmhmm, kitni badboo hai Poopman") and slips on fresh poop.
+  Poop in a toilet for a "shabash".
+* Caught 3 times (3 nights) → he drags you to the bathroom for a dhulai. 🧽
+* Difficulty: Practice (no Munawwar), Aasaan, Normal, Mushkil.
+
+| Action | Keyboard / mouse | Touch |
+| --- | --- | --- |
+| Walk / run | WASD, Shift | left side joystick (push far to run) |
+| Look | mouse (click to lock) | drag on the right side |
+| Use / open / pick up / hide | E or click | ✋ |
+| Jump (over fallen beams, the charpai...) | Space | ⬆ Koodo |
+| Poop | X or P | 💩 |
+| Crouch | C | 🧎 |
+| Poop Torch (flashlight) | F | 🔦 |
+| Drop item | G or Q | ⬇ |
+| Pause / skip intro | Esc (Space also skips the intro) | ⏸ / Skip |
+
+Code lives in `js/haveli/` (house layout + nav grid, furniture, player + hands, Munawwar AI, synthesized horror audio,
+game + cutscenes). Munawwar's voice lines are AI-generated with Gemini TTS and stored as MP3 clips in
+`assets/haveli/voice/` (listed in `index.json`); lines without a clip show subtitles only.
+`tools/munawwar-test.html` previews his model and poses.

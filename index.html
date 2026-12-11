@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#3e1f08">
   <title>Poop Arcade · stinky little games</title>
-  <meta name="description" content="Poop Arcade: Pakistan's stinkiest little games. Play Poopman Surfer now. Poop Granny coming soon.">
+  <meta name="description" content="Poop Arcade: Pakistan's stinkiest little games. Play Poopman Surfer and the new horror game Munawwar ki Haveli.">
   <meta property="og:title" content="Poop Arcade">
-  <meta property="og:description" content="Run from Chowkidar Munawwar in Poopman Surfer. Poop Granny coming soon.">
+  <meta property="og:description" content="Run from Munawwar in Poopman Surfer, then escape his haunted haveli in Munawwar ki Haveli.">
   <meta property="og:image" content="https://poopman-surfer.pages.dev/assets/thumbs/surfer.jpg">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💩</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,15 +39,15 @@
       </div>
     </a>
 
-    <button class="card locked" id="granny" type="button">
-      <div class="art granny"><span class="who">👵</span><span class="lock">🔒</span><span class="badge dark">COMING SOON</span></div>
+    <a class="card live haveli" href="haveli.html">
+      <div class="art haveli"><img src="assets/thumbs/haveli.jpg" alt="Munawwar with his bloody bat in the dark haveli" onerror="this.remove()"><span class="badge red">NEW · HORROR 🎧</span></div>
       <div class="info">
-        <h2>Poop Granny</h2>
-        <p>Granny is still in the bathroom. When she comes out… <b>run</b>.</p>
-        <div class="chips"><span>👻 Spooky</span><span>🧻 Very spooky</span></div>
-        <span class="btn lockbtn">🔒&nbsp; LOCKED</span>
+        <h2>Munawwar ki Haveli</h2>
+        <p>Munawwar ne ber ka lalach de kar Poop Man ko apni purani haveli mein band kar diya. <b>5 ber</b> dhoondo, palang ke neeche chhupo, kahin bhi <b>poop</b> karo… aur bhaag niklo!</p>
+        <div class="chips"><span>🏚️ 3 floors</span><span>🍒 5 ber</span><span>🌙 3 raatein</span></div>
+        <span class="btn play scary">▶&nbsp; KHELO</span>
       </div>
-    </button>
+    </a>
 
     <div class="card soon">
       <div class="art more"><span class="who">🚽</span><span class="q">?</span></div>
@@ -95,12 +95,6 @@
     document.getElementById('mascot').addEventListener('click', (e) => {
       toot(0.35 + Math.random() * 0.4);
       e.currentTarget.classList.remove('boing'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('boing');
-    });
-    const granny = document.getElementById('granny');
-    granny.addEventListener('click', () => {
-      toot(0.6);
-      granny.classList.remove('shake'); void granny.offsetWidth; granny.classList.add('shake');
-      say(['Granny: “Not yet, beta!” 👵', 'Granny is still in the bathroom… 🚽', 'Locked! Come back soon. 🔒'][Math.floor(Math.random() * 3)]);
     });
   </script>
 </body>

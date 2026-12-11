@@ -45,6 +45,7 @@
     JOINTS.forEach((n) => (bags[n] = new PM.Bag()));
     return { root, body, spin, j, bags, dims: d, phase: 0, t: 0, lids: [], blink: { t: 2, k: 0 } };
   }
+  PM.makeRig = makeRig;
   function finish(rig, outline) {
     for (const n of JOINTS) {
       const m = rig.bags[n].build(outline, true, PM.charMat);
@@ -53,6 +54,7 @@
     delete rig.bags;
     return rig;
   }
+  PM.finishRig = finish;
   /** a separately coloured/textured mesh with its own outline */
   PM.partMesh = (geo, mat, outline = 0.012, shadow = true) => {
     const m = new T.Mesh(geo, mat); m.castShadow = shadow;

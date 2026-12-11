@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0a0708">
+  <title>Munawwar ki Haveli · Poop Arcade</title>
+  <meta name="description" content="A horror game in Munawwar's old haveli. Find 5 ber, hide from Munawwar, poop anywhere, and escape through the main door.">
+  <meta property="og:title" content="Munawwar ki Haveli">
+  <meta property="og:description" content="5 ber. 3 raatein. 1 Munawwar. Kya tum bach paoge?">
+  <meta property="og:image" content="https://poopman-surfer.pages.dev/assets/thumbs/haveli.jpg">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏚️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Creepster&family=Noto+Nastaliq+Urdu:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/haveli.css">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="touch"></div>
+  <div id="vig"></div>
+  <div id="slit" aria-hidden="true"></div>
+  <div id="flash"></div>
+  <div id="bars" aria-hidden="true"><i></i><i></i></div>
+  <div id="story"></div>
+  <div id="subs"></div>
+  <button id="skip">Skip ⏭</button>
+
+  <!-- loading -->
+  <section id="loading">
+    <div class="ttl">Munawwar ki Haveli</div>
+    <div class="bar"><i id="loadbar"></i></div>
+    <p id="loadmsg">Haveli ka darwaza khul raha hai...</p>
+  </section>
+
+  <!-- main menu -->
+  <section id="menu" hidden>
+    <a class="back" href="index.html">← Poop Arcade</a>
+    <div class="logo">
+      <div class="t1">MUNAWWAR</div>
+      <div class="t2">ki HAVELI</div>
+      <div class="ur">منور کی حویلی</div>
+    </div>
+    <p class="tag"><b>5 ber</b> · <b>3 raatein</b> · <b>1 Munawwar</b>. Kya tum bach paoge?</p>
+    <button id="play" class="big">▶ KHELO</button>
+    <div class="row">
+      <span class="lbl">Mushkil</span>
+      <div class="seg">
+        <button data-diff="practice">👻 Practice</button><button data-diff="easy">Aasaan</button><button data-diff="normal">Normal</button><button data-diff="hard">Mushkil</button>
+      </div>
+    </div>
+    <details class="how">
+      <summary>Kaise khelein? (How to play)</summary>
+      <ul>
+        <li>Munawwar ne apne <b>5 ber</b> poori haveli mein chhupa diye hain: daraazon, almariyon, fridge, palang ke neeche...</li>
+        <li>5 ber mil jayein toh <b>main darwaze</b> se bhaag niklo.</li>
+        <li>Munawwar <b>sunta</b> hai (bhaagna, darwaze, cheezein girana) aur roshni mein <b>dekhta</b> hai. Jhuk ke chalo, palang ke neeche ya almari mein chhupo.</li>
+        <li><b>💩 Poop</b> kahin bhi karo: Munawwar badboo soongne aata hai... aur taaza poop pe <b>phisal</b> jaata hai!</li>
+        <li>Chabiyan aur hathora band jagahon ko kholte hain. 3 baar pakde gaye toh... <b>bathroom</b>. 🚿</li>
+      </ul>
+      <p class="keys desk"><kbd>WASD</kbd> chalo · <kbd>Mouse</kbd> dekho · <kbd>Shift</kbd> bhaago · <kbd>C</kbd> jhuko · <kbd>E</kbd>/click istemaal · <kbd>Space</kbd> koodo · <kbd>X</kbd> 💩 poop · <kbd>F</kbd> torch · <kbd>G</kbd> girao · <kbd>Esc</kbd> ruko</p>
+      <p class="keys mob">Baayen taraf ungli = chalo (zor se = bhaago) · daayen taraf = dekho · buttons: ✋ uthao · ⬆ koodo · 💩 poop · 🧎 jhuko · 🔦 torch</p>
+    </details>
+    <div class="row sliders">
+      <label>👁 Sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>🔊 Awaaz <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+    </div>
+    <p class="foot">Headphones ke saath khelo. 🎧 · Made with 💩 in Karachi</p>
+  </section>
+
+  <!-- in-game HUD -->
+  <section id="hud" hidden>
+    <div class="top">
+      <div id="nights"></div>
+      <div id="bers"></div>
+      <button id="bPause" aria-label="Pause">⏸</button>
+    </div>
+    <div id="cross"></div>
+    <div id="eye">👁</div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="nightcard"></div>
+    <div id="held"></div>
+    <div class="btns">
+      <button id="bDrop" hidden aria-label="Drop">⬇<small>Girao</small></button>
+      <button id="bTorch" aria-label="Torch">🔦<small>Torch</small></button>
+      <button id="bPoop" aria-label="Poop">💩<small>Poop</small><i id="poopCd"></i></button>
+      <button id="bCrouch" aria-label="Crouch">🧎<small>Jhuko</small></button>
+      <button id="bJump" aria-label="Jump"><b>⬆</b><small>Koodo</small></button>
+      <button id="bUse" aria-label="Use">✋<small>Uthao</small></button>
+    </div>
+    <div id="joy"><i id="knob"></i></div>
+  </section>
+
+  <!-- pause -->
+  <section id="pause" class="panel" hidden>
+    <h2>Ruko...</h2>
+    <button id="resume" class="big">▶ Wapas khelo</button>
+    <div class="row sliders">
+      <label>👁 Sensitivity <input id="sens2" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>🔊 Awaaz <input id="vol2" type="range" min="0" max="1" step="0.05"></label>
+    </div>
+    <button id="restart">↻ Shuru se</button>
+    <button id="toMenu">☰ Menu</button>
+  </section>
+
+  <!-- game over / win -->
+  <section id="over" class="panel" hidden>
+    <h2 id="overTitle"></h2>
+    <p id="overSub"></p>
+    <div id="overStats"></div>
+    <button id="again" class="big">↻ Phir se khelo</button>
+    <button id="overMenu">☰ Menu</button>
+    <a class="back" href="index.html">← Poop Arcade</a>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script>window.THREE || document.write('<script src="https://unpkg.com/three@0.158.0/build/three.min.js"><\/script>');</script>
+  <script src="js/core.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/suits.js"></script>
+  <script src="js/haveli/tex.js"></script>
+  <script src="js/haveli/munawwar.js"></script>
+  <script src="js/haveli/house.js"></script>
+  <script src="js/haveli/props.js"></script>
+  <script src="js/haveli/sound.js"></script>
+  <script src="js/haveli/player.js"></script>
+  <script src="js/haveli/ai.js"></script>
+  <script src="js/haveli/game.js"></script>
+</body>
+</html>

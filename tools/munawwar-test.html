@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Munawwar model test</title>
+<style>html,body{margin:0;height:100%;background:#120c0a;overflow:hidden}#i{position:fixed;top:4px;left:6px;font:12px monospace;color:#c9b}</style></head>
+<body><div id="i">drag to rotate · ?m=uncle|raat|both &amp;pose=stand|walk|chase|swing|sniff|slip|look &amp;view=front|q|side|back &amp;dist &amp;ty &amp;t=freeze &amp;light=warm|torch</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/characters.js"></script>
+<script src="../js/haveli/munawwar.js"></script>
+<script>
+const q = new URLSearchParams(location.search), H = PM.haveli;
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.setPixelRatio(devicePixelRatio);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(R.domElement);
+const scene = new THREE.Scene();
+scene.background = PM.tex(PM.canvas(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1a1214'); gr.addColorStop(0.6, '#3a2a22'); gr.addColorStop(1, '#140d0a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), { wrap: false });
+scene.fog = new THREE.Fog(0x140d0a, 6, 16);
+const lightMode = q.get('light') || 'warm';
+scene.add(new THREE.HemisphereLight(0x8a9cc0, 0x2a1a12, lightMode === 'torch' ? 0.25 : 0.7));
+const key = new THREE.SpotLight(0xffd7a0, lightMode === 'torch' ? 0 : 22, 12, 0.7, 0.6, 1.6); key.position.set(1.6, 3.4, 2.6); key.castShadow = true; scene.add(key);
+const rim = new THREE.DirectionalLight(0x6f8cff, 1.1); rim.position.set(-2, 2.5, -3); scene.add(rim);
+const torch = new THREE.SpotLight(0xfff4e0, lightMode === 'torch' ? 40 : 0, 14, 0.45, 0.5, 1.5); scene.add(torch); scene.add(torch.target);
+const floorTex = PM.tex(PM.canvas(256, 256, (g, w, h) => { g.fillStyle = '#4a3324'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y, w, 2); } for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(20,10,5,${Math.random() * 0.15})`; g.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 40, 2); } }));
+floorTex.repeat.set(6, 6);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshLambertMaterial({ map: floorTex })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 100);
+const which = q.get('m') || 'both', pose = q.get('pose') || 'stand';
+let yaw = { front: 0, back: Math.PI, side: Math.PI / 2, q: 0.6, ql: -0.6 }[q.get('view') || 'front'] || 0;
+let dist = +(q.get('dist') || 5.2), ty = +(q.get('ty') || 1.2);
+let drag = null; addEventListener('pointerdown', (e) => (drag = e.clientX)); addEventListener('pointerup', () => (drag = null));
+addEventListener('pointermove', (e) => { if (drag !== null) { yaw += (e.clientX - drag) * 0.01; drag = e.clientX; } });
+const freeze = q.has('t') ? +q.get('t') : null;
+const rigs = [];
+H.headTextures().then((tex) => {
+  if (which !== 'raat') rigs.push(H.buildUncle(tex));
+  if (which !== 'uncle') rigs.push(H.buildRaat(tex));
+  rigs.forEach((r, i) => { r.root.position.x = rigs.length > 1 ? (i ? -0.75 : 0.75) : 0; r.root.rotation.y = 0; scene.add(r.root); });
+  window.ready = true;
+});
+let t = 0, last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += freeze === null ? dt : 0; if (freeze !== null && t === 0) t = freeze;
+  for (const rig of rigs) {
+    const P = PM.newPose(), ph = t * Math.PI * 2 * 0.9;
+    const M = H.mposes;
+    if (pose === 'walk') M.walk(P, rig, ph); else if (pose === 'chase') M.chase(P, rig, ph * 1.6); else if (pose === 'swing') M.swing(P, rig, (t % 1.6) / 1.2);
+    else if (pose === 'sniff') M.sniff(P, rig, t); else if (pose === 'slip') M.slip(P, rig, Math.min(1, (t % 3) / 2), t); else if (pose === 'look') M.look(P, rig, t); else if (pose === 'drag') M.drag(P, rig, ph);
+    else M.stand(P, rig, t);
+    H.applyM(rig, P, freeze !== null ? 1000 : 18, dt || 0.016);
+    PM.liveliness(rig, dt, 0);
+  }
+  cam.position.set(Math.sin(yaw) * dist, ty + 0.15, Math.cos(yaw) * dist); cam.lookAt(0, ty, 0);
+  torch.position.copy(cam.position).add(new THREE.Vector3(0.2, -0.2, 0)); torch.target.position.set(0, ty, 0);
+  R.render(scene, cam); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.capture = async (name, w = 1400, h = 1050) => {
+  const cw = innerWidth, ch = innerHeight, pr = R.getPixelRatio();
+  R.setPixelRatio(1); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  R.render(scene, cam);
+  const url = R.domElement.toDataURL('image/jpeg', 0.9);
+  R.setPixelRatio(pr); R.setSize(cw, ch); cam.aspect = cw / ch; cam.updateProjectionMatrix();
+  const blob = await (await fetch(url)).blob();
+  return (await fetch('/__save?dir=renders&name=' + name, { method: 'POST', body: blob })).status;
+};
+</script></body></html>
