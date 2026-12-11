@@ -680,6 +680,7 @@
         if (e.code === 'KeyX' || e.code === 'KeyP') { e.preventDefault(); this.doPoop(); }
         if (e.code === 'KeyC' || e.code === 'ControlLeft') { this.player.crouching = !this.player.crouching; this.updateHud(); }
         if (e.code === 'KeyF') this.toggleTorch();
+        if (e.code === 'KeyH') $('keyhint').classList.toggle('off'); // show / hide the controls strip
         if (e.code === 'KeyG' || e.code === 'KeyQ') this.drop();
       });
       addEventListener('keyup', (e) => { keys[e.code] = false; });

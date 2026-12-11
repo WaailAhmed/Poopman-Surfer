@@ -109,6 +109,7 @@ through the main door. Munawwar's face is the real Munawwar (used with his permi
 | Poop Torch (flashlight) | F | 🔦 |
 | Drop item | G or Q | ⬇ |
 | Pause / skip intro | Esc (Space also skips the intro) | ⏸ / Skip |
+| Show / hide the controls strip | H | |
 
 Code lives in `js/haveli/` (house layout + nav grid, furniture, player + hands, Munawwar AI, synthesized horror audio,
 game + cutscenes). Munawwar's voice lines are AI-generated with Gemini TTS and stored as MP3 clips in
